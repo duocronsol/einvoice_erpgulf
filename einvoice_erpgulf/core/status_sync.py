@@ -4,11 +4,13 @@ import json
 import frappe
 from einvoice_erpgulf.core.provider_settings import get_active_provider_settings
 from einvoice_erpgulf.core.registry import get_adapter
+from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 
 INVOICE_DOCTYPES = ("Sales Invoice", "Purchase Invoice")
 DEFAULT_FINAL_STATUSES = ("reported", "delivered", "rejected", "failed")
 SYNC_LOOKBACK_DAYS = 7
 SYNC_BATCH_SIZE = 50
+NOT_SUBMITTED = "Not Submitted"
 
 
 def _flag(adapter, name, default):
@@ -80,18 +82,25 @@ def refresh_invoice_status(doctype, invoice_name):
 
 def sync_pending_invoices():
     """Scheduled every 5 minutes (hooks.py). For every ASP: submitted
-    invoices from the last SYNC_LOOKBACK_DAYS days that have a Document ID
-    and are not final yet, or are still missing XML / PDF."""
+    invoices of e-invoicing companies from the last SYNC_LOOKBACK_DAYS days
+    that have a Document ID and are not final yet, or are still missing
+    XML / PDF."""
     since = frappe.utils.add_days(frappe.utils.nowdate(), -SYNC_LOOKBACK_DAYS)
+    companies = EInvoiceCompany.enabled_names()
+    if not companies:
+        return
 
     for doctype in INVOICE_DOCTYPES:
         rows = frappe.get_all(
             doctype,
-            filters={
-                "docstatus": 1,
-                "custom_document_id": ["is", "set"],
-                "posting_date": [">=", since],
-            },
+            # custom_document_id defaults to "Not Submitted": that is not a sent invoice.
+            filters=[
+                [doctype, "docstatus", "=", 1],
+                [doctype, "company", "in", companies],
+                [doctype, "custom_document_id", "is", "set"],
+                [doctype, "custom_document_id", "not in", [NOT_SUBMITTED]],
+                [doctype, "posting_date", ">=", since],
+            ],
             or_filters=[
                 [doctype, "custom_reporting_status", "is", "not set"],
                 [doctype, "custom_reporting_status", "not in", list(DEFAULT_FINAL_STATUSES)],

@@ -2,11 +2,13 @@
 import frappe
 from frappe import _
 from einvoice_erpgulf.core.registry import assert_provider_registered, get_profile_for_country
+from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany, validate_use_parent
 
 def validate_company_provider(doc, method=None):
     """Company.validate: the chosen provider must have an adapter registered
     in hooks.py for the company's country. Refuse here, on the Company form,
     rather than later on Provider Settings or at invoice submit."""
+    validate_use_parent(doc)
     provider = doc.get("custom_einvoice_provider")
     if not provider:
         return
@@ -38,34 +40,33 @@ def block_cancel_if_reported(doc, method=None):
 
 
 def validate_accredited_service_provider(doc, method=None):
-    """Runs before a Sales/Purchase Invoice is submitted. """
-    company_doc = frappe.get_doc("Company", doc.company)
+    """Runs before a Sales/Purchase Invoice is submitted. Provider and
+    settings come from the company's e-invoicing setup (its own or its
+    parent's); country rules from the invoice's own company."""
+    ec = EInvoiceCompany(doc.company)
 
-    if not company_doc.custom_einvoice_enabled:
+    if not ec.enabled:
         return
 
-    provider = company_doc.custom_einvoice_provider
+    provider = ec.provider
     if not provider:
         frappe.throw(_(
             "Select an E-Invoice Provider on {0} before submitting e-invoices."
-        ).format(doc.company))
+        ).format(ec.setup_label))
 
     # Fail here, with a clear message, rather than deep inside submit.
     assert_provider_registered(provider, company=doc.company)
 
     # Country rules (profile.validate_document) before anything is sent.
-    get_profile_for_country(company_doc.country).validate_document(doc)
+    get_profile_for_country(ec.row.country).validate_document(doc)
 
-    has_settings = frappe.db.exists(
-        "E-Invoice Provider Settings",
-        {"company": doc.company, "provider": provider, "enabled": 1},
-    )
-    if not has_settings:
+    if not ec.settings_name():
         frappe.throw(_(
             "No enabled E-Invoice Provider Settings found for {0} under {1}. "
             "Set up its credentials before submitting e-invoices."
-        ).format(provider, doc.company))
+        ).format(provider, ec.setup_label))
 
+    ec.check_trn()
     validate_party_address(doc)
 
 

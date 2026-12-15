@@ -6,6 +6,7 @@ from datetime import datetime
 from frappe import _
 from frappe.utils import flt, getdate
 from einvoice_erpgulf.core.codes import country_code_mapping
+from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 # Shared PINT-AE code tables live in providers/pint.py.
 from einvoice_erpgulf.countries.ae.profile import (
     emirate_code as get_uae_emirate_code,
@@ -686,7 +687,7 @@ def build_uae_invoice_json(invoice_number):
     """Builds the UAE / PEPPOL compliant JSON invoice payload from the Purchase Invoice document."""
     sales_invoice_doc = frappe.get_doc("Purchase Invoice", invoice_number)
     company_doc = frappe.get_doc("Company", sales_invoice_doc.company)
-    if company_doc.custom_einvoice_enabled !=1 :
+    if not EInvoiceCompany(company_doc.name).enabled:
         frappe.throw(_("UAE E-invoicing not Enabled....pls enable to submit PEPPOL"))
         pass
     if sales_invoice_doc.custom_submit_to_authority!=1 :

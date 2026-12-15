@@ -3,6 +3,7 @@
 import json
 import frappe
 from frappe import _
+from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 
 # from quietly turning into "store secrets in the database".
 _SENSITIVE_KEYS = {
@@ -12,28 +13,25 @@ _SENSITIVE_KEYS = {
 
 
 def get_active_provider_settings(company):
-	"""Return the E-Invoice Provider Settings company actually"""
-	provider = frappe.db.get_value("Company", company, "custom_einvoice_provider")
-	if not provider:
+	"""The E-Invoice Provider Settings row this company's invoices use: its own,
+	or its parent's when it uses the parent's e-invoicing (core/einvoice_company)."""
+	ec = EInvoiceCompany(company)
+	if not ec.provider:
 		frappe.throw(
 			_(
 				"Select an E-Invoice Provider on {0} (E-Invoicing tab) "
 				"before submitting e-invoices."
-			).format(company)
+			).format(ec.setup_label)
 		)
 
-	name = frappe.db.get_value(
-		"E-Invoice Provider Settings",
-		{"company": company, "provider": provider, "enabled": 1},
-		"name",
-	)
+	name = ec.settings_name()
 	if not name:
 		frappe.throw(
 			_(
 				"No enabled E-Invoice Provider Settings found for {0} under {1}. "
 				"Create one (or tick Enabled on the existing row) before submitting "
 				"e-invoices."
-			).format(provider, company)
+			).format(ec.provider, ec.setup_label)
 		)
 	return frappe.get_doc("E-Invoice Provider Settings", name)
 

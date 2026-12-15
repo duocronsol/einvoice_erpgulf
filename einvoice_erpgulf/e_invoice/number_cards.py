@@ -1,4 +1,5 @@
 import frappe
+from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 
 
 def _count_field():
@@ -14,9 +15,9 @@ def get_not_submitted_sales_invoices(filters: str | dict | None = None):
 
     custom_einvoice_status defaults to "Not Submitted" on every invoice, so a plain
     count would include every company on the site. Count only companies that have
-    e-invoicing enabled, which is the same check submission uses.
+    e-invoicing enabled (own setup or the parent's), the same check submission uses.
     """
-    companies = frappe.get_all("Company", filters={"custom_einvoice_enabled": 1}, pluck="name")
+    companies = EInvoiceCompany.enabled_names()
     route_filters = {
         "docstatus": 1,
         "custom_einvoice_status": "Not Submitted",
