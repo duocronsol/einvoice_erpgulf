@@ -14,22 +14,25 @@ frappe.ui.form.on("Purchase Invoice", {
             frm.add_custom_button(
                 __("Send Invoice"),
                 () => {
-
-                    frm.call({
-                        method: "einvoice_erpgulf.core.send_purchase.send_einvoice",
-                        args: {
-                            invoice_name: frm.doc.name
-                        },
-                        freeze: true,
-                        freeze_message: __("Generating and sending E-Invoice..."),
-                        callback(r) {
-                            if (!r.exc) {
-                                frappe.msgprint(__("E-Invoice processed successfully"));
-                                frm.reload_doc();
-                            }
+                    frappe.confirm(
+                        __("This sends the invoice to the FTA as a self-billed invoice. Continue?"),
+                        () => {
+                            frm.call({
+                                method: "einvoice_erpgulf.core.send_purchase.send_einvoice",
+                                args: {
+                                    invoice_name: frm.doc.name
+                                },
+                                freeze: true,
+                                freeze_message: __("Generating and sending E-Invoice..."),
+                                callback(r) {
+                                    if (!r.exc) {
+                                        frappe.msgprint(__("E-Invoice processed successfully"));
+                                        frm.reload_doc();
+                                    }
+                                }
+                            });
                         }
-                    });
-
+                    );
                 },
                 __("E-Invoice")
             );
