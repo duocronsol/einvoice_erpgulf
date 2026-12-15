@@ -9,7 +9,8 @@
   "fieldtype": "Data",
   "insert_after": "po_no",
   "description": "BT-10. Required by Peppol BIS 3.0 when no purchase order number is given",
-  "translatable": 0
+  "translatable": 0,
+  "length": 64
  },
  {
   "doctype": "Custom Field",

@@ -33,7 +33,7 @@
         "fieldtype": "Data",
         "insert_after": "custom_invoice_transaction_type_code",
         "default": "00000000000000000000",
-        "length": 20,
+        "length": 64,
         "description": "BTOM-001: 20 characters of 0/1. All zeros = standard domestic invoice."
     },
     {
@@ -47,7 +47,8 @@
         "insert_after": "custom_om_transaction_type_code",
         "options": "\nCAN - Cancellation\nVAT - VAT adjustment\nVAL - Value adjustment\nQTY - Quantity adjustment\nOTH - Other",
         "depends_on": "eval:doc.is_return",
-        "mandatory_depends_on": "eval:doc.is_return"
+        "mandatory_depends_on": "eval:doc.is_return",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
@@ -59,7 +60,8 @@
         "fieldtype": "Select",
         "insert_after": "custom_om_credit_note_reason_code",
         "options": "\nVATEX-OM-01\nVATEX-OM-02\nVATEX-OM-03\nVATEX-OM-04\nVATEX-OM-05\nVATEX-OM-06\nVATEX-OM-07\nVATEX-OM-08\nVATEX-OM-09\nVATEX-OM-10\nVATEX-OM-11\nVATEX-OM-12",
-        "description": "Required when VAT Category is E (no Item Tax Template)"
+        "description": "Required when VAT Category is E (no Item Tax Template)",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
@@ -71,7 +73,8 @@
         "fieldtype": "Select",
         "insert_after": "custom_om_vat_exemption_reason_code",
         "options": "\nVATZR-OM-01\nVATZR-OM-02\nVATZR-OM-03\nVATZR-OM-04\nVATZR-OM-05\nVATZR-OM-06\nVATZR-OM-07\nVATZR-OM-08\nVATZR-OM-09\nVATZR-OM-10\nVATZR-OM-11\nVATZR-OM-12\nVATZR-OM-13\nVATZR-OM-14\nVATZR-OM-15\nVATZR-OM-16",
-        "description": "Required when VAT Category is Z (no Item Tax Template)"
+        "description": "Required when VAT Category is Z (no Item Tax Template)",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
@@ -83,7 +86,7 @@
         "fieldtype": "Data",
         "insert_after": "custom_invoice_transaction_type_code",
         "default": "00000000000000000000",
-        "length": 20,
+        "length": 64,
         "description": "BTOM-001: 20 characters of 0/1. All zeros = standard domestic invoice."
     },
     {
@@ -97,7 +100,8 @@
         "insert_after": "custom_om_transaction_type_code",
         "options": "\nCAN - Cancellation\nVAT - VAT adjustment\nVAL - Value adjustment\nQTY - Quantity adjustment\nOTH - Other",
         "depends_on": "eval:doc.is_return",
-        "mandatory_depends_on": "eval:doc.is_return"
+        "mandatory_depends_on": "eval:doc.is_return",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
@@ -109,7 +113,8 @@
         "fieldtype": "Select",
         "insert_after": "custom_om_credit_note_reason_code",
         "options": "\nVATEX-OM-01\nVATEX-OM-02\nVATEX-OM-03\nVATEX-OM-04\nVATEX-OM-05\nVATEX-OM-06\nVATEX-OM-07\nVATEX-OM-08\nVATEX-OM-09\nVATEX-OM-10\nVATEX-OM-11\nVATEX-OM-12",
-        "description": "Required when VAT Category is E (no Item Tax Template)"
+        "description": "Required when VAT Category is E (no Item Tax Template)",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
@@ -121,7 +126,8 @@
         "fieldtype": "Select",
         "insert_after": "custom_om_vat_exemption_reason_code",
         "options": "\nVATZR-OM-01\nVATZR-OM-02\nVATZR-OM-03\nVATZR-OM-04\nVATZR-OM-05\nVATZR-OM-06\nVATZR-OM-07\nVATZR-OM-08\nVATZR-OM-09\nVATZR-OM-10\nVATZR-OM-11\nVATZR-OM-12\nVATZR-OM-13\nVATZR-OM-14\nVATZR-OM-15\nVATZR-OM-16",
-        "description": "Required when VAT Category is Z (no Item Tax Template)"
+        "description": "Required when VAT Category is Z (no Item Tax Template)",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
