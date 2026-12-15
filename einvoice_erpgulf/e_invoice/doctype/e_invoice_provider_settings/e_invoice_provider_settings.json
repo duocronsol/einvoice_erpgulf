@@ -76,7 +76,7 @@
             "fieldname": "auth_type",
             "fieldtype": "Select",
             "label": "Auth Type",
-            "options": "oauth2\napi_key\nbasic\ncertificate"
+            "options": "oauth2\napi_key\nbasic\ncertificate\noauth2_password"
         },
         {
             "fieldname": "column_break_trrs",
@@ -94,25 +94,25 @@
             "label": "Participant ID (Peppol)"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"oauth2\"",
+            "depends_on": "eval:[\"oauth2\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "client_id",
             "fieldtype": "Data",
             "label": "Client ID"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"oauth2\"",
+            "depends_on": "eval:[\"oauth2\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "section_oauth2",
             "fieldtype": "Section Break",
             "label": "Auth: OAuth2"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"oauth2\"",
+            "depends_on": "eval:[\"oauth2\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "client_secret",
             "fieldtype": "Password",
             "label": "Client Secret"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"oauth2\"",
+            "depends_on": "eval:[\"oauth2\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "scope",
             "fieldtype": "Data",
             "label": "Scope"
@@ -136,19 +136,19 @@
             "label": "Auth: API Key"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"basic\"",
+            "depends_on": "eval:[\"basic\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "username",
             "fieldtype": "Data",
             "label": "Username"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"basic\"",
+            "depends_on": "eval:[\"basic\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "password",
             "fieldtype": "Password",
             "label": "Password"
         },
         {
-            "depends_on": "eval:doc.auth_type==\"basic\"",
+            "depends_on": "eval:[\"basic\", \"oauth2_password\"].includes(doc.auth_type)",
             "fieldname": "section_basic",
             "fieldtype": "Section Break",
             "label": "Auth: Basic"
@@ -299,7 +299,7 @@
     "grid_page_length": 50,
     "index_web_pages_for_search": 1,
     "links": [],
-    "modified": "2026-11-19 12:00:00.000000",
+    "modified": "2026-12-15 13:00:00.000000",
     "modified_by": "Administrator",
     "module": "E-Invoice",
     "name": "E-Invoice Provider Settings",

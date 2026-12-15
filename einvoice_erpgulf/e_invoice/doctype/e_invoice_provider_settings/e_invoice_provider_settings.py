@@ -33,6 +33,15 @@ class EInvoiceProviderSettings(Document):
 			frappe.throw(_("Please enter the API Key for Auth Type api_key."))
 		if self.auth_type == "oauth2" and not (self.client_id and self.get_password("client_secret", raise_exception=False)):
 			frappe.throw(_("Please enter Client ID and Client Secret for Auth Type oauth2."))
+		if self.auth_type == "oauth2_password" and not (
+			self.client_id
+			and self.get_password("client_secret", raise_exception=False)
+			and self.username
+			and self.get_password("password", raise_exception=False)
+		):
+			frappe.throw(
+				_("Please enter Client ID, Client Secret, Username and Password for Auth Type oauth2_password.")
+			)
 
 	def check_provider_registered(self):
 		"""A row can only be saved for a provider that has an adapter in

@@ -78,6 +78,8 @@ einvoice_providers = {
         # "Fynamics Techno Solutions FZCO": "einvoice_erpgulf.countries.ae.providers.fynamics.adapter.FynamicsAdapter",
         "A-Cube": "einvoice_erpgulf.countries.ae.providers.acube.adapter.ACubeAdapter",
         "KGRN Chartered Accountants": "einvoice_erpgulf.countries.ae.providers.kgrn.adapter.KgrnAdapter",
+        # en dash in the name, as in the Provider dropdown
+        "Covoro AI – FZCO": "einvoice_erpgulf.countries.ae.providers.covoro.adapter.CovoroAdapter",
     },
     "OM": {
         # Oman-accredited providers, each in its own Oman folder:
@@ -170,6 +172,7 @@ scheduler_events = {
         ],
         "17 * * * *": [
             "einvoice_erpgulf.countries.ae.providers.kgrn.adapter.pull_incoming_scheduled",
+            "einvoice_erpgulf.countries.ae.providers.covoro.adapter.pull_incoming_scheduled",
         ],
     }
 }
