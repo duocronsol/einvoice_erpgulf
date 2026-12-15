@@ -12,6 +12,8 @@ Covoro takes the same UBL 2.1 PINT-AE XML as the other UAE providers
 - tax categories per rules 8-10: reverse charge carries the VAT rate (the
   tax amount stays 0), "not subject to tax" has no rate, and only exempt
   lines carry an exemption reason.
+- a party registered by trade licence needs the issuing authority, and a
+  bank transfer needs the payee's IBAN (checked before sending).
 """
 
 import frappe
@@ -24,6 +26,8 @@ from einvoice_erpgulf.countries.ae.pint_ae import NS, el
 
 INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 REVERSE_CHARGE_RATE = "5"  # UAE VAT rate; Covoro rule 9 wants it on AE categories
+BANK_TRANSFER_CODES = ("30", "31", "42", "58")  # need PayeeFinancialAccount/ID
+NO_AUTHORITY_BUYERS = ("9900000098", "9900000099")  # Covoro's endpoints for buyers without a TIN
 RENAMED = {
 	"CreditNoteTypeCode": "InvoiceTypeCode",
 	"CreditNoteLine": "InvoiceLine",
@@ -61,7 +65,42 @@ def build_covoro_xml(adapter, doc):
 	lines = root.findall("cac:InvoiceLine", NS)
 	for line, codes in zip(lines, item_codes, strict=True):  # the builder writes one line per item, in order
 		codes.apply(line)
+	check_parties_and_payment(root, doc)
 	return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def check_parties_and_payment(root, doc):
+	"""Covoro rules on parties and payment, all problems in one message."""
+	problems = _missing_authorities(root, doc)
+	means = root.findtext("cac:PaymentMeans/cbc:PaymentMeansCode", namespaces=NS)
+	if means in BANK_TRANSFER_CODES and root.find("cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID", NS) is None:
+		problems.append(
+			_("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for {1} and tick Is Company Account.").format(
+				means, doc.company
+			)
+		)
+	if problems:
+		frappe.throw("<br>".join(problems), title=_("Covoro e-invoice"))
+
+
+def _missing_authorities(root, doc):
+	"""Parties registered by trade licence (TL) without the issuing authority."""
+	if doc.doctype == "Purchase Invoice":  # self-billed: the supplier sells
+		parties = (("Supplier", doc.supplier), ("Company", doc.company))
+	else:
+		parties = (("Company", doc.company), ("Customer", doc.customer))
+	out = []
+	for (doctype, name), role in zip(parties, ("AccountingSupplierParty", "AccountingCustomerParty")):
+		party = root.find(f"cac:{role}/cac:Party", NS)
+		registration = party.find("cac:PartyLegalEntity/cbc:CompanyID", NS) if party is not None else None
+		if registration is None or registration.get("schemeAgencyID") != "TL" or registration.get("schemeAgencyName"):
+			continue
+		if role == "AccountingCustomerParty" and party.findtext("cbc:EndpointID", namespaces=NS) in NO_AUTHORITY_BUYERS:
+			continue
+		out.append(
+			_("{0} {1}: set Legal Registration Authority (who issued the trade licence).").format(_(doctype), name)
+		)
+	return out
 
 
 def credit_note_reason(doc):

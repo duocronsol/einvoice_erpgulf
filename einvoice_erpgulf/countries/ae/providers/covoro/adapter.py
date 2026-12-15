@@ -39,6 +39,7 @@ SUBMIT_PATH = "/uae/einvoice/v2/document/submit"
 DOCUMENT_PATH = "/uae/einvoice/v1/document/"
 RECEIVED_PATH = "/uae/einvoice/v1/document/received"
 PAGE_SIZE = 50
+NOT_SENT = "Not Submitted"  # default of the invoice's custom_document_id
 
 # Covoro document status -> custom_reporting_status
 STATUS_MAP = {
@@ -162,8 +163,8 @@ class CovoroAdapter(BaseAdapter):
 	# ---------------------------------------------------------- status
 	def get_document_status(self, doctype, doc):
 		uuid = doc.get("custom_document_id")
-		if not uuid:
-			frappe.throw(_("{0} has no Covoro document id yet.").format(doc.name))
+		if not uuid or uuid == NOT_SENT:
+			return {"http_status": None, "reporting_status": None, "response": {"message": _("Not sent to Covoro yet.")}}
 		r = self._request("GET", DOCUMENT_PATH + uuid, "EINV_GET")
 		body = _json(r) or {"raw": r.text[:2000]}
 		return {

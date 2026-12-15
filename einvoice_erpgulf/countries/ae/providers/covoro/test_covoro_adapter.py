@@ -75,6 +75,7 @@ def row(idx, item_type="G - Goods", hs="8471", sac=None):
 
 def invoice(rows, credit=False, reason="DL8.61.1.A-Cancellation", rcm="DL8.48.8.2 - Electronic Devices"):
 	return frappe._dict(
+		doctype="Sales Invoice", company="Test Co", customer="Test Customer",
 		name="T-1", is_return=int(credit), items=rows,
 		custom_credit_note_reason_code=reason, custom_rcm_nature_code=rcm,
 	)
@@ -123,6 +124,26 @@ class TestCovoroXml(UnitTestCase):
 		names = [etree.QName(c).localname for c in root]
 		self.assertEqual(names.index("DiscrepancyResponse") + 1, names.index("BillingReference"))
 		self.assertEqual(root.findtext("cac:DiscrepancyResponse/cbc:ResponseCode", namespaces=NS), "DL8.61.1.A")
+
+	def test_party_and_payment_checks(self):
+		party = (
+			'<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>S</cbc:RegistrationName>'
+			'<cbc:CompanyID schemeAgencyID="TL">1004722318</cbc:CompanyID></cac:PartyLegalEntity></cac:Party>'
+			"</cac:AccountingSupplierParty><cac:AccountingCustomerParty/>"
+			"<cac:PaymentMeans><cbc:PaymentMeansCode>30</cbc:PaymentMeansCode></cac:PaymentMeans>"
+		)
+		xml = pint_xml(lines=(("S", 5),)).replace(b"<cac:AccountingSupplierParty/><cac:AccountingCustomerParty/>", party.encode())
+		with self.assertRaises(frappe.ValidationError) as caught:
+			build(invoice([row(1)]), xml)
+		frappe.clear_messages()
+		self.assertIn("Legal Registration Authority", str(caught.exception))
+		self.assertIn("Company Test Co", str(caught.exception))
+		self.assertIn("IBAN", str(caught.exception))
+
+		fixed = xml.replace(b'schemeAgencyID="TL"', b'schemeAgencyID="TL" schemeAgencyName="DET"').replace(
+			b"</cbc:PaymentMeansCode>", b"</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>AE07</cbc:ID></cac:PayeeFinancialAccount>"
+		)
+		self.assertIsNotNone(build(invoice([row(1)]), fixed).find("cac:PaymentMeans", NS))
 
 	def test_checks_before_sending(self):
 		cases = {
@@ -173,6 +194,12 @@ class TestCovoroAdapter(UnitTestCase):
 		for status, mapped in expected.items():
 			self.assertEqual(a.get_status_from_document_status({"status": "SUCCESS", "data": {"status": status}}), mapped)
 		self.assertIsNone(a.get_status_from_document_status({"status": "ERROR", "data": None}))
+
+	def test_not_sent_invoice_is_not_looked_up(self):
+		with patch.object(covoro.CovoroAdapter, "_request") as request:
+			result = adapter().get_document_status("Sales Invoice", frappe._dict(name="T-1", custom_document_id="Not Submitted"))
+		request.assert_not_called()
+		self.assertIsNone(result["reporting_status"])
 
 	def test_submit_responses(self):
 		a = adapter()
