@@ -302,6 +302,7 @@ Create a Provider Settings row for the ASP (credentials, Base URL Override for s
 ## 9. Rules for a pull request
 
 - Imports from `profile.py`; no copied code tables, no re-declared emirate / VAT / UOM / Peppol-ID logic.
+- Read the Company e-invoice setup (enabled flag, provider, Provider Settings row) only through `EInvoiceCompany` in `core/einvoice_company.py`, or through `get_active_provider_settings`. A company can use its parent's setup. The seller data stays `doc.company`.
 - `timeout=` on every `requests` call. Without it a stalled ASP hangs a web or scheduler worker indefinitely.
 - Webhook verified, or payload treated as a pointer and re-fetched.
 - No `raise NotImplementedError`; leave unsupported base methods alone (`_not_supported`).

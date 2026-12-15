@@ -20,6 +20,22 @@ Open **Company** → your company → tab *UAE E-invoicing* (or scroll to the cu
 | Tax ID | Your 15-digit TRN. The Peppol ID (first 10 digits) is derived from it. |
 | Address | The company's default address must have *Country* and, for the UAE, *Emirate* filled. |
 
+#### Companies in a VAT group
+
+A company that is a member of its parent company's VAT group (same TRN as the parent) can use the parent's e-invoicing setup. Then you do not need a second provider account and credentials for the same TRN.
+
+1. On the parent company, set *E-Invoice Enabled*, the provider and the E-Invoice Provider Settings row as usual.
+2. On the member company, tick **Use Parent Company's E-Invoicing**. The tick shows only on a company that has a *Parent Company* and is not a group. *E-Invoice Enabled* and the provider then hide on the member.
+
+How it works:
+
+- The member's invoices are sent with the parent's provider and credentials.
+- The seller on the invoice (name, TRN, address) is still the member company.
+- The member must have the same Tax ID (TRN) as the parent, and the same country. A different TRN stops the Company save, and the invoice submit, with a message. An empty TRN stops the invoice submit.
+- Only one level: the tick uses the direct parent's setup, not the setup of the parent's parent.
+
+The e-invoice buttons and the status ribbon show only on invoices of companies with e-invoicing on (their own setup or the parent's). After you change a company's setup, reload the page.
+
 ### 1.2 E-Invoice Provider Settings
 
 **E-Invoice Provider Settings → New**. One row per company and provider; only one row per company may be *Enabled*.

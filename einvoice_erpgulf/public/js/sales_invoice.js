@@ -1,5 +1,8 @@
 frappe.ui.form.on("Sales Invoice", {
     refresh(frm) {
+        if (!einvoice_applies(frm)) {
+            return;
+        }
 
         frm.clear_custom_buttons();
         if (
@@ -37,6 +40,9 @@ frappe.ui.form.on("Sales Invoice", {
 });
 frappe.ui.form.on("Sales Invoice", {
     refresh: function (frm) {
+        if (!einvoice_applies(frm)) {
+            return;
+        }
         if (!frm.doc.__islocal && frm.doc.custom_einvoice_status !== "Not Submitted") {
 
             // Hide Get Document Status once reported

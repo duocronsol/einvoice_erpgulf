@@ -23,6 +23,13 @@ function einvoice_ui_labels(company) {
         .catch(() => ({}));
 }
 
+// True when this invoice's company is e-invoiced (its own setup or its
+// parent's). The list comes with the boot info (core/einvoice_company.py),
+// so a change to a company's setup shows after a page reload.
+function einvoice_applies(frm) {
+    return (frappe.boot.einvoice_companies || []).includes(frm.doc.company);
+}
+
 // Status corner ribbon, drawn into the HTML field
 // custom_einvoice_status_notification. A CSS ribbon: identical size and
 // position for every status, right-aligned in its own column and clipped to
@@ -30,6 +37,11 @@ function einvoice_ui_labels(company) {
 function einvoice_render_status_ribbon(frm) {
     const field = "custom_einvoice_status_notification";
     if (!frm.get_field(field)) {
+        return;
+    }
+    if (!einvoice_applies(frm)) {
+        frm.set_df_property(field, "options", " ");
+        frm.refresh_field(field);
         return;
     }
     einvoice_ui_labels(frm.doc.company).then((labels) => {

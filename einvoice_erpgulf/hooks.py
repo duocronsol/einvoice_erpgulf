@@ -123,6 +123,10 @@ doctype_js = {
     "E-Invoice Provider Settings": "public/js/e_invoice_provider_settings.js",
     "Supplier": "public/js/marmin_party.js",
 }
+# Companies whose invoices are e-invoiced (own setup or the parent's), so the
+# invoice forms can show the e-invoice buttons without an extra call.
+extend_bootinfo = ["einvoice_erpgulf.core.einvoice_company.extend_bootinfo"]
+
 doctype_list_js = {
     "Sales Invoice": "public/js/bulk_submit.js",
     "Purchase Invoice": "public/js/bulk_submit_pur.js",

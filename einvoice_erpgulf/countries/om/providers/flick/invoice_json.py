@@ -21,6 +21,7 @@ from frappe import _
 from frappe.utils import flt, getdate
 
 from einvoice_erpgulf.core.codes import country_code_mapping, uom_to_unece_table
+from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 from einvoice_erpgulf.core.numbers import dec, money, qty
 from einvoice_erpgulf.core.registry import get_profile
 
@@ -561,7 +562,7 @@ def credit_note_reason(doc):
 # ---------------------------------------------------------------- builder
 def build_invoice_json(doctype, name):
     doc = frappe.get_doc(doctype, name)
-    if not frappe.db.get_value("Company", doc.company, "custom_einvoice_enabled"):
+    if not EInvoiceCompany(doc.company).enabled:
         frappe.throw(_("E-invoicing is not enabled on Company {0}.").format(doc.company))
 
     profile = get_profile(doc.company)

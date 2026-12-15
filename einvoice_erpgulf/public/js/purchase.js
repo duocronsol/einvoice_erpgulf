@@ -1,5 +1,8 @@
 frappe.ui.form.on("Purchase Invoice", {
     refresh(frm) {
+        if (!einvoice_applies(frm)) {
+            return;
+        }
 
         frm.clear_custom_buttons();
 
@@ -41,6 +44,9 @@ frappe.ui.form.on("Purchase Invoice", {
 });
 frappe.ui.form.on("Purchase Invoice", {
     refresh: function (frm) {
+        if (!einvoice_applies(frm)) {
+            return;
+        }
         if (!frm.doc.__islocal && frm.doc.custom_einvoice_status !== "Not Submitted") {
 
             // Hide Get Document Status once reported
@@ -199,6 +205,9 @@ frappe.ui.form.on("Purchase Invoice", {
 
 frappe.ui.form.on('Purchase Invoice', {
     refresh: function (frm) {
+        if (!einvoice_applies(frm)) {
+            return;
+        }
         frm.add_custom_button(__('Get Incoming Invoices'), function () {
             get_fta_incoming_invoices(frm);
         }, __('Get Items From'));
@@ -441,6 +450,9 @@ function process_invoices_sequentially(rows, index, results, dialog, frm) {
 
 frappe.ui.form.on('Purchase Invoice', {
     refresh: function (frm) {
+        if (!einvoice_applies(frm)) {
+            return;
+        }
         if (frm.doc.docstatus !== 2) {
             frm.add_custom_button(__('Match & Approve'), function () {
                 match_and_approve_fta(frm);
