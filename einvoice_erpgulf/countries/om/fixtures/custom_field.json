@@ -21,7 +21,8 @@
         "fieldtype": "Select",
         "insert_after": "custom_einvoice_enabled",
         "options": "\nFlick Network L.L.C\nMarmin AI Software Design LLC\nSuntech Business Solutions DMCC",
-        "description": "Providers with an adapter are added here automatically on bench migrate"
+        "description": "Providers with an adapter are added here automatically on bench migrate",
+        "length": 64
     },
     {
         "doctype": "Custom Field",
