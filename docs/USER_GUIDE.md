@@ -125,7 +125,7 @@ Hover the small info icon next to each field for a one-line explanation; clickin
 | --- | --- | --- | --- |
 | Send Invoice | *UAE E-Invoice* menu | Status is *Not Submitted*, or Reporting Status is *failed* | Resubmits the invoice to the ASP after you fixed the data |
 | Get Document Status | Toolbar | Submitted and not yet *reported* | Asks the ASP for the latest FTA status and shows a **Document Status** dialog (green = reported, orange = pending, red = error) |
-| Get Document → XML / PDF | *Get Document* menu | Submitted; hidden once the file is attached | Fetches the FTA XML or PDF and attaches it |
+| Get Document → XML / PDF | *Get Document* menu | Submitted; hidden once the file is attached, and for a document the ASP does not return | Fetches the FTA XML or PDF and attaches it. Covoro returns no document: its XML button attaches the XML that was sent, and it has no PDF button |
 
 You rarely need these: the scheduler performs the status check and attachment for every pending invoice every five minutes, and webhooks update the status as soon as the ASP sends them.
 

@@ -14,10 +14,12 @@ AR (outbound): POST /uae/einvoice/v2/document/submit with the PINT-AE XML
 AP (incoming): GET /uae/einvoice/v1/document/received (list) and
   /received/<uuid> (UBL XML). Hourly, and by pull_incoming_invoices.
 
-No webhooks, no PDF and no signed XML download.
+No webhooks, no PDF and no signed XML download. "Get Document > XML" attaches
+the XML we sent, from the payload file saved at submit.
 """
 
 import base64
+import json
 from datetime import UTC, datetime, timedelta
 
 import frappe
@@ -65,6 +67,7 @@ AUTH_ERRORS = {
 
 class CovoroAdapter(BaseAdapter):
 	AUTO_FETCH_DOCUMENTS_ON_SUBMIT = False  # Covoro has no PDF or XML download
+	DOCUMENT_DOWNLOADS = ("XML",)  # the XML we sent; no PDF
 	ATTACH_DOCUMENTS_IN_SYNC = False
 	AUTO_SEND_PURCHASE_ON_SUBMIT = False  # self-billed invoices go by the "Send Invoice" button
 	# "reported" keeps polling until the buyer also has it
@@ -179,6 +182,25 @@ class CovoroAdapter(BaseAdapter):
 		if not status:
 			return None
 		return STATUS_MAP.get(status, "failed")  # *_ERROR, PARTIALLY_DELIVERED, WITHDRAW*: send again
+
+	def get_document_xml(self, doctype, doc):
+		"""The PINT-AE XML we sent, from the newest payload file saved at submit.
+		Covoro returns only the status, never the document."""
+		files = frappe.get_all(
+			"File",
+			filters={
+				"attached_to_doctype": doctype,
+				"attached_to_name": doc.name,
+				"file_name": ["like", "%_covoro_payload%.json"],
+			},
+			pluck="name",
+			order_by="creation desc",
+			limit=1,
+		)
+		payload = json.loads(frappe.get_doc("File", files[0]).get_content()) if files else {}
+		if not payload.get("ubl_xml"):
+			frappe.throw(_("{0} has no XML sent to Covoro. Send the invoice first.").format(doc.name))
+		return payload["ubl_xml"]
 
 	# ---------------------------------------------------------- incoming
 	def fetch_incoming(self, hours=24):
