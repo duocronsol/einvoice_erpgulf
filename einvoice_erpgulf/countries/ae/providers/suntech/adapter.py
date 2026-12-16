@@ -28,6 +28,7 @@ from einvoice_erpgulf.countries.ae.profile import (
     vat_category_code as _vat_category_code,
     country_code as pint_country_code,
 )
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 SUNTECH_PROVIDER_NAME = "Suntech Business Solutions DMCC"
 SUNTECH_TIMEOUT = 60
@@ -446,7 +447,7 @@ class SuntechAdapter(BaseAdapter):
         breakdown = {}
         line_total = Decimal("0")
 
-        for idx, item in enumerate(doc.items, 1):
+        for idx, item in enumerate(einvoice_lines(doc), 1):
             vat_code, rate, exemption = self._item_tax(doc, item)
             qty = abs(_dec(item.qty))
             net_amount = abs(_dec(item.net_amount)).quantize(TWO, ROUND_HALF_UP)

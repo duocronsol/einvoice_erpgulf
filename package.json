@@ -1,0 +1,8 @@
+{
+	"name": "einvoice_erpgulf",
+	"private": true,
+	"description": "Builds the app's desk islands with framework's island toolchain. No packages of its own.",
+	"scripts": {
+		"build": "node einvoice_erpgulf/islands/build.mjs"
+	}
+}

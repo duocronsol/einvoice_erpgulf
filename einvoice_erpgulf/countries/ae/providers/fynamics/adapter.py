@@ -23,6 +23,7 @@ from einvoice_erpgulf.countries.ae.profile import (
     uom_to_unece_table,
     vat_category_code as _vat_category_code,
 )
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 FYNAMICS_PROVIDER_NAME = "Fynamics Techno Solutions FZCO"
 FYNAMICS_TIMEOUT = 60
@@ -583,7 +584,7 @@ class FynamicsAdapter(BaseAdapter):
         lines, allowances, breakdown = [], {}, {}
         line_total = Decimal("0")
 
-        for idx, item in enumerate(doc.get("items") or [], 1):
+        for idx, item in enumerate(einvoice_lines(doc) or [], 1):
             vat_code, rate = self._item_tax(doc, item)
             qty = abs(_dec(item.qty))
             net_amount = abs(_dec(item.net_amount)).quantize(TWO, ROUND_HALF_UP)

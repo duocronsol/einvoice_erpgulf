@@ -26,6 +26,7 @@ from lxml import etree
 from einvoice_erpgulf.core.codes import split_code
 from einvoice_erpgulf.countries.ae import pint_ae
 from einvoice_erpgulf.countries.ae.pint_ae import NS, el
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 REVERSE_CHARGE_RATE = "5"  # UAE VAT rate; Covoro rule 9 wants it on AE categories
@@ -52,7 +53,7 @@ def build_covoro_xml(adapter, doc):
 	"""UTF-8 XML bytes for doc in Covoro's shape. Throws a clear message
 	before anything is built when an item or a credit note misses a code
 	Covoro requires."""
-	item_codes = [ItemCodes.of(doc, row) for row in doc.get("items")]
+	item_codes = [ItemCodes.of(doc, row) for row in einvoice_lines(doc)]
 	reason = credit_note_reason(doc)
 
 	root = pint_ae.parse_xml(pint_ae.build_pint_ae(adapter, doc))

@@ -303,6 +303,8 @@ Create a Provider Settings row for the ASP (credentials, Base URL Override for s
 
 - Imports from `profile.py`; no copied code tables, no re-declared emirate / VAT / UOM / Peppol-ID logic.
 - Read the Company e-invoice setup (enabled flag, provider, Provider Settings row) only through `EInvoiceCompany` in `core/einvoice_company.py`, or through `get_active_provider_settings`. A company can use its parent's setup. The seller data stays `doc.company`.
+- Read the invoice lines only through `einvoice_lines(doc)` in `core/invoice_lines.py`, never `doc.items`. A Sales Invoice can carry its e-invoice lines as JSON (`custom_einvoice_items`), and the Provider Settings row decides which source applies. A header reference such as the Sales Order on a row still comes from `doc.items`.
+- A Vue Component field draws an island from `einvoice_erpgulf/islands/`. Add the island to `ISLANDS` in `islands/build.mjs`. `bench build` builds it with framework's island toolchain, so the app has no node packages of its own.
 - `timeout=` on every `requests` call. Without it a stalled ASP hangs a web or scheduler worker indefinitely.
 - Webhook verified, or payload treated as a pointer and re-fetched.
 - No `raise NotImplementedError`; leave unsupported base methods alone (`_not_supported`).

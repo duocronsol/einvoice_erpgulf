@@ -327,6 +327,8 @@ from collections import OrderedDict
 
 import frappe
 
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
+
 NS = {
 	"inv": "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
 	"cn": "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
@@ -443,7 +445,7 @@ def _party(parent, prefix_tag, info, profile):
 
 
 # ---------------------------------------------------------------- tax helpers
-def _line_tax(doc, item, profile):
+def line_tax(doc, item, profile):
 	"""(category code, rate %) for an invoice line."""
 	category = None
 	if item.get("item_tax_template"):
@@ -543,8 +545,8 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 	buckets = OrderedDict()  # (category, rate) -> [taxable, tax]
 	line_total = 0.0
 	lines = []
-	for idx, item in enumerate(doc.items, start=1):
-		category, rate = _line_tax(doc, item, profile)
+	for idx, item in enumerate(einvoice_lines(doc), start=1):
+		category, rate = line_tax(doc, item, profile)
 		net = float(item.net_amount or item.amount or 0) * sign
 		line_total += net
 		taxable, tax = buckets.setdefault((category, rate), [0.0, 0.0])

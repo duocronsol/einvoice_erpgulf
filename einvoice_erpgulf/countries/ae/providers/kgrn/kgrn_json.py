@@ -31,6 +31,7 @@ from einvoice_erpgulf.countries.ae.profile import (
 	transaction_type_flags,
 	vat_category_code,
 )
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 EAS_SCHEME = "0235"
 DEEMED_SUPPLY_BUYER = "9900000097"  # notional buyer for deemed supply
@@ -562,7 +563,7 @@ def build_kgrn_payload(doc, settings, profile, push_state="submit"):
 	prepaid = _n(doc.get("total_advance"))
 	rounding = flt(doc.get("rounding_adjustment")) * (-1 if doc.is_return else 1)
 	payable = _n(doc.rounded_total or doc.grand_total) - prepaid
-	line_total = sum(_n(i.net_amount) for i in doc.items)
+	line_total = sum(_n(i.net_amount) for i in einvoice_lines(doc))
 
 	return {
 		"PushState": push_state,
@@ -644,5 +645,5 @@ def build_kgrn_payload(doc, settings, profile, push_state="submit"):
 			"LegalMonetaryTotal.PayableAmount.InvoiceLineAmount": round(payable, 2),
 			"LegalMonetaryTotal.TotalTaxAmount.InvoiceLineAmount": _n(doc.total_taxes_and_charges),
 		},
-		"InvoiceLine": [_line(doc, idx, item) for idx, item in enumerate(doc.items, 1)],
+		"InvoiceLine": [_line(doc, idx, item) for idx, item in enumerate(einvoice_lines(doc), 1)],
 	}
