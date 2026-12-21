@@ -13,8 +13,11 @@ Covoro takes the same UBL 2.1 PINT-AE XML as the other UAE providers
   tax amount stays 0), "not subject to tax" has no rate, and only exempt
   lines carry an exemption reason.
 - a party registered by trade licence needs the issuing authority, and a
-  bank transfer needs the payee's IBAN (checked before sending).
+  bank transfer needs the payee's IBAN (checked before sending);
+- the payee account has schemeID="IBAN" when it is an IBAN, as in Covoro's samples.
 """
+
+import re
 
 import frappe
 from frappe import _
@@ -27,6 +30,7 @@ from einvoice_erpgulf.countries.ae.pint_ae import NS, el
 INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 REVERSE_CHARGE_RATE = "5"  # UAE VAT rate; Covoro rule 9 wants it on AE categories
 BANK_TRANSFER_CODES = ("30", "31", "42", "58")  # need PayeeFinancialAccount/ID
+IBAN = re.compile(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}")  # ISO 13616 shape; AE is 23 characters
 NO_AUTHORITY_BUYERS = ("9900000098", "9900000099")  # Covoro's endpoints for buyers without a TIN
 RENAMED = {
 	"CreditNoteTypeCode": "InvoiceTypeCode",
@@ -61,6 +65,7 @@ def build_covoro_xml(adapter, doc):
 	if reason:
 		_insert_before_first(root, _discrepancy(reason), AFTER_DISCREPANCY)
 	_apply_tax_rules(root)
+	_mark_iban(root)
 
 	lines = root.findall("cac:InvoiceLine", NS)
 	for line, codes in zip(lines, item_codes, strict=True):  # the builder writes one line per item, in order
@@ -220,6 +225,12 @@ def _apply_tax_rules(root):
 				extra = node.find(f"cbc:{tag}", NS)
 				if extra is not None:
 					node.remove(extra)
+
+
+def _mark_iban(root):
+	for account in root.findall("cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID", NS):
+		if IBAN.fullmatch(account.text or ""):
+			account.set("schemeID", "IBAN")
 
 
 def _discrepancy(code):

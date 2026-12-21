@@ -145,6 +145,16 @@ class TestCovoroXml(UnitTestCase):
 		)
 		self.assertIsNotNone(build(invoice([row(1)]), fixed).find("cac:PaymentMeans", NS))
 
+	def test_iban_scheme(self):
+		for account, scheme in (("AE070331234567890123456", "IBAN"), ("0331234567", None)):
+			payment = (
+				"<cac:PaymentMeans><cbc:PaymentMeansCode>30</cbc:PaymentMeansCode><cac:PayeeFinancialAccount>"
+				f"<cbc:ID>{account}</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>"
+			)
+			xml = pint_xml(lines=(("S", 5),)).replace(b"<cac:TaxTotal>", payment.encode() + b"<cac:TaxTotal>", 1)
+			node = build(invoice([row(1)]), xml).find("cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID", NS)
+			self.assertEqual((node.text, node.get("schemeID")), (account, scheme))
+
 	def test_checks_before_sending(self):
 		cases = {
 			"no item type": (invoice([row(1, None)]), pint_xml(lines=(("S", 5),))),
