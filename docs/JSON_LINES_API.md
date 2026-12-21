@@ -72,30 +72,32 @@ The three lines add up to 100.00, the same as the summary row. Their VAT at 5% i
 
 ## Line fields
 
-| Field | Required | Notes |
-| --- | --- | --- |
-| `item_code` | Yes, or `item_name` | Your item code. It does not have to exist in ERPNext. |
-| `item_name` | Recommended | Defaults to `item_code`. |
-| `qty` | Yes | Not 0. Negative on a return (credit note), as in `items`. |
-| `uom` | Yes | The ERPNext unit name, such as `Nos` or `Kg`. |
-| `rate` | Yes, or `amount` | Price per unit before VAT. |
-| `amount` | No | Defaults to `qty` × `rate`. |
-| `net_rate`, `net_amount` | No | Send them when the invoice has a document discount. Default: `rate` and `amount`. |
-| `item_tax_template` | For VAT lines | The company's Item Tax Template, such as `Sales - UAE VAT 5%- <ABBR>` or `ZERO VAT - SALES - <ABBR>`. A line without a template or `item_tax_rate` counts as 0% VAT. |
-| `item_tax_rate` | No | Instead of a template: JSON text such as `"{\"<VAT account>\": 5}"`. |
-| `description` | No | Longer text for the line. |
-| `custom_item_type_codes` | Yes, unless the item exists in ERPNext with it | `G - Goods`, `S - Services` or `B - Both`. |
-| `custom_hs_code_` | For goods | HS code. |
-| `custom_sac_code` | For services | SAC code. |
+A line may hold only the fields below. They are the item fields that Covoro's e-invoice line needs. Any other field blocks the submit, and the error lists the allowed fields.
 
-Any other Sales Invoice Item field name is accepted. `name`, `idx` and `doctype` are ignored: the position in the list is the line number.
+| Field | Required | Covoro line field | Notes |
+| --- | --- | --- | --- |
+| `item_code` | Yes, or `item_name` | Seller's item identifier | Your item code. It does not have to exist in ERPNext. |
+| `item_name` | Recommended | Item name | Defaults to `item_code`. |
+| `description` | No | Item description | Defaults to `item_name`. |
+| `qty` | Yes | Invoiced quantity | Not 0. Negative on a return (credit note), as in `items`. |
+| `uom` | Yes | Unit of measure code | The ERPNext unit name, such as `Nos` or `Kg`. |
+| `rate` | Yes, or `amount` | Item gross price | Price per unit before VAT. |
+| `amount` | No | | Defaults to `qty` × `rate`. |
+| `net_rate` | No | Item net price | Send it when the invoice has a document discount. Defaults to `rate`. |
+| `net_amount` | No | Invoice line net amount | Send it when the invoice has a document discount. Defaults to `amount`. |
+| `item_tax_template` | Yes | Tax category and rate | The company's Item Tax Template, such as `Sales - UAE VAT 5%- <ABBR>` or `ZERO VAT - SALES - <ABBR>`. It gives the line's VAT category and rate. |
+| `custom_item_type_codes` | Yes, unless the item exists in ERPNext with it | Item type | `G - Goods`, `S - Services` or `B - Both`. |
+| `custom_hs_code_` | For goods (`G`, `B`) | Item classification (HS) | HS code. |
+| `custom_sac_code` | For services (`S`, `B`) | Service accounting code (SAC) | SAC code. |
+
+`name`, `idx` and `doctype` are ignored: the position in the list is the line number.
 
 ## Checks on submit
 
 ERPNext checks the lines when the invoice is submitted (`"docstatus": 1`, or a later submit):
 
 1. The value is `{"items": [...]}` with at least one line.
-2. Each line uses only Sales Invoice Item field names. The error names any other field.
+2. Each line uses only the fields in the table above. The error names any other field.
 3. Each line has the required fields from the table above.
 4. The line net amounts add up to the invoice's Net Total, within 0.01.
 5. The line VAT (net amount × the line's VAT rate) adds up to the invoice's Total Taxes and Charges, within 0.01.

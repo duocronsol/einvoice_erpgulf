@@ -2,7 +2,8 @@
 
 An integration that creates large Sales Invoices can keep one summary row in
 the items table and put the full lines in custom_einvoice_items, as
-{"items": [<Sales Invoice Item rows>]}. The setup company's E-Invoice Provider
+{"items": [<line>, ...]}. A line may hold only LINE_FIELDS, the Sales Invoice
+Item fields that Covoro's e-invoice line is built from. The setup company's E-Invoice Provider
 Settings row decides which source the e-invoice uses (Invoice Lines From). An
 invoice with no JSON lines uses its items table.
 
@@ -22,6 +23,14 @@ SOURCE_FIELD = "invoice_lines_from"
 JSON_SOURCE = "JSON Field"
 ROW_DOCTYPE = "Sales Invoice Item"
 TOLERANCE = 0.01
+
+# The Sales Invoice Item fields Covoro's e-invoice line needs (PINT AE line
+# fields: name, description, quantity and unit, prices, net amount, tax category
+# and rate, item type, HS and SAC codes). A line may hold no other field.
+LINE_FIELDS = frozenset((
+	"item_code", "item_name", "description", "qty", "uom", "rate", "amount", "net_rate", "net_amount",
+	"item_tax_template", "custom_item_type_codes", "custom_hs_code_", "custom_sac_code",
+))
 
 # Row keys a copied Sales Invoice Item may carry. They are dropped: the
 # position in the list is the line number.
@@ -103,11 +112,11 @@ class JsonLines:
 		return rows
 
 	def _row(self, idx, data):
-		unknown = set(data) - _row_fieldnames() - _DROPPED_KEYS
+		unknown = set(data) - LINE_FIELDS - _DROPPED_KEYS
 		if unknown:
 			self._fail(
-				_("line {0} has fields that Sales Invoice Item does not have: {1}").format(
-					idx, ", ".join(sorted(unknown))
+				_("line {0} has fields the e-invoice does not use: {1}. Use only: {2}").format(
+					idx, ", ".join(sorted(unknown)), ", ".join(sorted(LINE_FIELDS))
 				)
 			)
 		values = {key: value for key, value in data.items() if key not in _DROPPED_KEYS}
@@ -117,8 +126,7 @@ class JsonLines:
 		row.idx = idx
 		row.item_name = row.item_name or row.item_code
 		self._check_row(idx, row, data)
-		if row.item_tax_template and not data.get("item_tax_rate"):
-			row.item_tax_rate = _template_rates(row.item_tax_template)
+		row.item_tax_rate = _template_rates(row.item_tax_template)
 		return row
 
 	def _check_row(self, idx, row, data):
@@ -129,12 +137,13 @@ class JsonLines:
 				("qty", flt(row.qty)),
 				("uom", row.uom),
 				("rate / amount", _given(data, "rate") or _given(data, "amount")),
+				("item_tax_template", row.item_tax_template),
 			)
 			if not present
 		]
 		if missing:
 			self._fail(_("line {0}: set {1}").format(idx, ", ".join(missing)))
-		if row.item_tax_template and not frappe.db.exists("Item Tax Template", row.item_tax_template):
+		if not frappe.db.exists("Item Tax Template", row.item_tax_template):
 			self._fail(_("line {0}: Item Tax Template {1} does not exist").format(idx, row.item_tax_template))
 
 	def _money(self, gap):
@@ -177,6 +186,3 @@ def _template_rates(template):
 	doc = frappe.get_cached_doc("Item Tax Template", template)
 	return json.dumps({row.tax_type: flt(row.tax_rate) for row in doc.taxes})
 
-
-def _row_fieldnames():
-	return {df.fieldname for df in frappe.get_meta(ROW_DOCTYPE).fields}

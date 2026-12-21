@@ -15,6 +15,7 @@ from einvoice_erpgulf.core.invoice_lines import JSON_SOURCE, einvoice_lines, val
 from einvoice_erpgulf.core.registry import get_profile_for_country
 
 VAT = '{"VAT 5% - X": 5.0}'
+TEMPLATE = "UAE VAT 5%"
 
 
 def _invoice(lines=None, net_total=0, vat=0, doctype="Sales Invoice"):
@@ -30,7 +31,7 @@ def _invoice(lines=None, net_total=0, vat=0, doctype="Sales Invoice"):
 
 
 def _line(**values):
-	return {"item_code": "A1", "item_name": "Apple", "qty": 2, "uom": "Nos", "rate": 50, **values}
+	return {"item_code": "A1", "item_name": "Apple", "qty": 2, "uom": "Nos", "rate": 50, "item_tax_template": TEMPLATE, **values}
 
 
 class LinesTestCase(unittest.TestCase):
@@ -43,6 +44,8 @@ class LinesTestCase(unittest.TestCase):
 				"einvoice_erpgulf.core.registry.get_profile",
 				return_value=get_profile_for_country("United Arab Emirates"),
 			),
+			patch.object(invoice_lines, "_template_rates", return_value=VAT),
+			patch.object(frappe.db, "exists", return_value=True),
 		)
 		for p in patches:
 			p.start()
@@ -109,17 +112,29 @@ class TestAmounts(LinesTestCase):
 		self.assertEqual(row.item_name, "A1")
 
 	def test_template_fills_item_tax_rate(self):
-		with (
-			patch.object(invoice_lines, "_template_rates", return_value=VAT),
-			patch.object(frappe.db, "exists", return_value=True),
-		):
-			row = einvoice_lines(_invoice({"items": [_line(item_tax_template="UAE VAT 5%")]}))[0]
+		row = einvoice_lines(_invoice({"items": [_line()]}))[0]
 		self.assertEqual(row.item_tax_rate, VAT)
 
 
 class TestShape(LinesTestCase):
 	def test_unknown_field_is_named(self):
 		self.assertFails(_invoice({"items": [_line(hs_code="0808")]}, net_total=100), "hs_code")
+
+	def test_item_field_covoro_does_not_use_is_named(self):
+		for field in ("warehouse", "item_tax_rate"):
+			self.assertFails(_invoice({"items": [_line(**{field: "x"})]}, net_total=100), field)
+
+	def test_covoro_fields_are_accepted(self):
+		line = _line(description="Red apple", custom_item_type_codes="G - Goods", custom_hs_code_="0808",
+			custom_sac_code="", amount=100, net_rate=50, net_amount=100)
+		validate_json_lines(_invoice({"items": [line]}, net_total=100, vat=5))
+
+	def test_missing_template_is_named(self):
+		self.assertFails(_invoice({"items": [_line(item_tax_template=None)]}), "item_tax_template")
+
+	def test_unknown_template_is_named(self):
+		with patch.object(frappe.db, "exists", return_value=False):
+			self.assertFails(_invoice({"items": [_line()]}), "does not exist")
 
 	def test_missing_uom_and_qty(self):
 		self.assertFails(_invoice({"items": [_line(uom="", qty=0)]}), "line 1: set qty, uom")
@@ -140,19 +155,20 @@ class TestShape(LinesTestCase):
 
 class TestTotals(LinesTestCase):
 	def test_totals_match(self):
-		validate_json_lines(_invoice({"items": [_line(item_tax_rate=VAT)]}, net_total=100, vat=5))
+		validate_json_lines(_invoice({"items": [_line()]}, net_total=100, vat=5))
 
 	def test_one_cent_is_allowed(self):
-		validate_json_lines(_invoice({"items": [_line(item_tax_rate=VAT)]}, net_total=100.01, vat=4.99))
+		validate_json_lines(_invoice({"items": [_line()]}, net_total=100.01, vat=4.99))
 
 	def test_net_total_gap_fails(self):
-		self.assertFails(_invoice({"items": [_line(item_tax_rate=VAT)]}, net_total=100.02, vat=5), "Net Total")
+		self.assertFails(_invoice({"items": [_line()]}, net_total=100.02, vat=5), "Net Total")
 
 	def test_vat_gap_fails(self):
-		self.assertFails(_invoice({"items": [_line(item_tax_rate=VAT)]}, net_total=100, vat=4.5), "VAT")
+		self.assertFails(_invoice({"items": [_line()]}, net_total=100, vat=4.5), "VAT")
 
-	def test_line_without_rate_counts_no_vat(self):
-		self.assertFails(_invoice({"items": [_line()]}, net_total=100, vat=5), "VAT")
+	def test_zero_rated_line_counts_no_vat(self):
+		with patch.object(invoice_lines, "_template_rates", return_value='{"VAT 0% - X": 0}'):
+			self.assertFails(_invoice({"items": [_line()]}, net_total=100, vat=5), "VAT")
 
 
 def run():

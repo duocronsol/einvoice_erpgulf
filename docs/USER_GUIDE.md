@@ -155,7 +155,7 @@ With *JSON Field*:
 
 - An invoice with JSON lines is e-invoiced with those lines. Its items table stays as it is in ERPNext.
 - An invoice without JSON lines is e-invoiced with its items table, as before.
-- On submit, the app checks the JSON lines. The lines must use Sales Invoice Item field names. Their net amounts must add up to the invoice's *Net Total*, and their VAT to *Total Taxes and Charges*, each within 0.01. Otherwise submit is blocked with a message that names the line or the total.
+- On submit, the app checks the JSON lines. Each line may hold only the item fields that Covoro needs, and must name its Item Tax Template. Their net amounts must add up to the invoice's *Net Total*, and their VAT to *Total Taxes and Charges*, each within 0.01. Otherwise submit is blocked with a message that names the line or the total.
 
 The invoice form shows the lines in a collapsible section **E-Invoice Lines** under the items table, with a *Show JSON* button for the raw value. The section shows only on invoices that have JSON lines. The field is read only: only the integration writes it.
 
