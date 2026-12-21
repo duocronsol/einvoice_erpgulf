@@ -125,7 +125,7 @@ Hover the small info icon next to each field for a one-line explanation; clickin
 | --- | --- | --- | --- |
 | Send Invoice | *UAE E-Invoice* menu | Status is *Not Submitted*, or Reporting Status is *failed* | Resubmits the invoice to the ASP after you fixed the data |
 | Get Document Status | Toolbar | Submitted and not yet *reported* | Asks the ASP for the latest FTA status and shows a **Document Status** dialog (green = reported, orange = pending, red = error) |
-| Get Document → XML / PDF | *Get Document* menu | Submitted; hidden once the file is attached | Fetches the FTA XML or PDF and attaches it |
+| Get Document → XML / PDF | *Get Document* menu | Submitted; hidden once the file is attached, and for a document the ASP does not return | Fetches the FTA XML or PDF and attaches it. Covoro returns no document: its XML button attaches the XML that was sent, and it has no PDF button |
 
 You rarely need these: the scheduler performs the status check and attachment for every pending invoice every five minutes, and webhooks update the status as soon as the ASP sends them.
 
@@ -142,6 +142,24 @@ For a credit note against an invoice that is not in ERPNext: tick *Allow credit-
 ### 2.6 Sending many invoices at once
 
 In the **Sales Invoice list**, select two or more invoices → *Actions → Send Invoices to FTA Submission*. Draft invoices are submitted (which sends them); already-submitted ones are resent; invoices with status *Success* are skipped. The result dialog lists *Submitted Successfully*, *Skipped (Already Submitted)* and *Failed* with the reason for each failure. The action needs at least two selected invoices.
+
+### 2.7 Invoice lines from an integration (JSON)
+
+An integration that creates large Sales Invoices through the API can keep one summary row in the items table. It then sends the full invoice lines in the field *E-Invoice Lines (JSON)*. The e-invoice uses those lines when the Provider Settings row says so.
+
+1. Open the company's **E-Invoice Provider Settings** row. For a company in a VAT group, open the parent company's row.
+2. On the *Invoice Lines* tab, set **Invoice Lines From** to *JSON Field*.
+3. Save.
+
+With *JSON Field*:
+
+- An invoice with JSON lines is e-invoiced with those lines. Its items table stays as it is in ERPNext.
+- An invoice without JSON lines is e-invoiced with its items table, as before.
+- On submit, the app checks the JSON lines. Each line may hold only the item fields that Covoro needs, and must name its Item Tax Template. Their net amounts must add up to the invoice's *Net Total*, and their VAT to *Total Taxes and Charges*, each within 0.01. Otherwise submit is blocked with a message that names the line or the total.
+
+The invoice form shows the lines in a collapsible section **E-Invoice Lines** under the items table, with a *Show JSON* button for the raw value. The section shows only on invoices that have JSON lines. The field is read only: only the integration writes it.
+
+The request format for the integration is in [JSON_LINES_API.md](JSON_LINES_API.md).
 
 ---
 

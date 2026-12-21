@@ -25,6 +25,12 @@ def _remove_same_name_files(doctype, name, file_prefix):
     ):
         frappe.delete_doc("File", f, force=1, ignore_permissions=True)
 
+
+def _file_safe(name):
+    """The invoice name in a file name. save_file refuses "/" (SIN/26/GFE/000002)."""
+    return name.replace("/", "-")
+
+
 # ---- internal: no permission check (submit, scheduler, webhooks) ----
 def attach_document_xml(doctype, invoice_name):
     try:
@@ -33,7 +39,7 @@ def attach_document_xml(doctype, invoice_name):
             adapter = get_adapter(get_active_provider_settings(doc.company))
             xml_data = adapter.get_document_xml(doctype, doc)
 
-            file_prefix = f"Submitted-XML-file {doc.name}"
+            file_prefix = f"Submitted-XML-file {_file_safe(doc.name)}"
             _remove_same_name_files(doctype, doc.name, file_prefix)
 
             file_doc = save_file(
@@ -55,7 +61,7 @@ def attach_document_pdf(doctype, invoice_name):
             adapter = get_adapter(get_active_provider_settings(doc.company))
             pdf_data = adapter.get_document_pdf(doctype, doc)
 
-            file_prefix = f"Submitted-PDF-file {doc.name}"
+            file_prefix = f"Submitted-PDF-file {_file_safe(doc.name)}"
             _remove_same_name_files(doctype, doc.name, file_prefix)
 
             file_doc = save_file(

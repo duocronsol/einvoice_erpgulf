@@ -19,6 +19,7 @@ from einvoice_erpgulf.countries.ae.profile import (
     emirate_code as _marmin_uae_emirate_code,
     vat_category_code as _marmin_vat_category_code,
 )
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 from frappe.rate_limiter import rate_limit
 
 def _marmin_sales_invoice_type_code(doc):
@@ -449,7 +450,7 @@ class MarminAdapter(BaseAdapter):
                 self._build_invoice_line(
                     item, default_vat_category, default_vat_rate, default_exemption_label
                 )
-                for item in doc.items
+                for item in einvoice_lines(doc)
             ],
         }
 
@@ -502,7 +503,7 @@ class MarminAdapter(BaseAdapter):
                 self._build_invoice_line(
                     item, default_vat_category, default_vat_rate, default_exemption_label
                 )
-                for item in doc.items
+                for item in einvoice_lines(doc)
             ],
         }
 
@@ -598,7 +599,7 @@ class MarminAdapter(BaseAdapter):
                 self._build_invoice_line(
                     item, default_vat_category, default_vat_rate, default_exemption_label
                 )
-                for item in doc.items
+                for item in einvoice_lines(doc)
             ],
         }
         if company_doc.tax_id:
@@ -688,7 +689,7 @@ class MarminAdapter(BaseAdapter):
                 self._build_invoice_line(
                     item, default_vat_category, default_vat_rate, default_exemption_label
                 )
-                for item in doc.items
+                for item in einvoice_lines(doc)
             ],
         }
         if company_doc.tax_id:

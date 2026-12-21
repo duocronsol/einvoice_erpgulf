@@ -103,11 +103,21 @@ def country_code_of(company):
 
 @frappe.whitelist()
 def get_ui_labels(company: str):
-	"""Labels the forms need (authority short name, provider wording)."""
+	"""Labels the forms need (authority short name, provider wording), and the
+	documents the company's provider can return."""
 	try:
-		return get_profile(company).ui_labels()
+		return {**get_profile(company).ui_labels(), "documents": document_downloads(company)}
 	except Exception:
 		return {}
+
+
+def document_downloads(company):
+	"""DOCUMENT_DOWNLOADS of the adapter the company's invoices use; [] without a provider."""
+	from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
+
+	provider = EInvoiceCompany(company).provider
+	path = _providers().get(get_profile(company).country_code, {}).get(provider) if provider else None
+	return list(frappe.get_attr(path).DOCUMENT_DOWNLOADS) if path else []
 
 
 # ---------------------------------------------------------------- providers

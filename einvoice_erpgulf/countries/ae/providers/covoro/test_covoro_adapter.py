@@ -260,6 +260,24 @@ class TestCovoroAdapter(UnitTestCase):
 		self.assertEqual(parsed["posting_date"], "2025-09-30")
 		self.assertEqual((parsed["lines"][0]["qty"], parsed["lines"][0]["amount"], parsed["lines"][0]["vat_rate"]), (5.0, 5000.0, 5.0))
 
+	def test_document_xml_is_the_sent_xml(self):
+		sent = MagicMock()
+		sent.get_content.return_value = frappe.as_json({"content_type": "application/xml", "ubl_xml": "<Invoice/>"})
+		with patch.object(covoro.frappe, "get_all", return_value=["f-1"]) as get_all, \
+			patch.object(covoro.frappe, "get_doc", return_value=sent):
+			xml = adapter().get_document_xml("Sales Invoice", frappe._dict(name="T-1"))
+		self.assertEqual(xml, "<Invoice/>")
+		self.assertEqual(get_all.call_args.kwargs["order_by"], "creation desc")
+
+	def test_document_xml_needs_a_sent_payload(self):
+		with patch.object(covoro.frappe, "get_all", return_value=[]), \
+			self.assertRaisesRegex(frappe.ValidationError, "no XML sent to Covoro"):
+			adapter().get_document_xml("Sales Invoice", frappe._dict(name="T-1"))
+		frappe.clear_messages()
+
+	def test_only_xml_download(self):
+		self.assertEqual(covoro.CovoroAdapter.DOCUMENT_DOWNLOADS, ("XML",))
+
 
 def run():
 	"""bench execute entry point; returns True when every test passes."""

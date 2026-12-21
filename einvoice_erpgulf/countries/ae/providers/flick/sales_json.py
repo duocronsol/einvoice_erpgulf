@@ -13,6 +13,7 @@ from einvoice_erpgulf.countries.ae.profile import (
     vat_category_code as get_vat_category_code,
     LEGAL_REGISTRATION_TYPES,
 )
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 import json
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -453,9 +454,9 @@ def get_item_data(sales_invoice_doc, vat_rate):
         return float(Decimal(val).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
     # First, check if any item has an Item Tax Template
-    any_item_tax_template = any(item.item_tax_template for item in sales_invoice_doc.items)
+    any_item_tax_template = any(item.item_tax_template for item in einvoice_lines(sales_invoice_doc))
 
-    for idx, item in enumerate(sales_invoice_doc.items, 1):
+    for idx, item in enumerate(einvoice_lines(sales_invoice_doc), 1):
         # Validation
         if item.qty <= 0 and not sales_invoice_doc.is_return:
             frappe.throw(_(f"Invoiced quantity must be greater than zero for item {item.item_name}"))
@@ -989,7 +990,7 @@ def apply_document_discount(doc, invoice):
     lines_before = Decimal("0")
     lines_after = Decimal("0")
 
-    for item, line in zip(doc.items, lines):
+    for item, line in zip(einvoice_lines(doc), lines):
         after = Decimal(str(line["line_extension_amount"]))
         share = Decimal(str(item.get("distributed_discount_amount") or 0))
         before = Decimal(r2(after + share))

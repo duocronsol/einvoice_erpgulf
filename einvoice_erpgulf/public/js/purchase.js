@@ -151,53 +151,57 @@ frappe.ui.form.on("Purchase Invoice", {
             const has_xml = has_ext(".xml");
             const has_pdf = has_ext(".pdf");
 
-            if (!has_xml && !is_rejected) {
-                frm.add_custom_button(__('XML'), function () {
-                    frappe.call({
-                        method: "einvoice_erpgulf.core.attach.get_document_xml",
-                        args: {
-                            doctype: "Purchase Invoice",
-                            invoice_name: frm.doc.name
-                        },
-                        freeze: true,
-                        freeze_message: __("Fetching Document XML..."),
-                        callback: function (r) {
-                            if (r.message && r.message.file_url) {
-                                frappe.msgprint({
-                                    title: __("Document XML"),
-                                    message: `<p>XML fetched and attached to this invoice.</p><p><a href="${r.message.file_url}" target="_blank">${__("Open XML")}</a></p>`,
-                                    indicator: "green"
-                                });
-                                frm.reload_doc();
+            // Only the documents the provider can return (DOCUMENT_DOWNLOADS on its adapter)
+            einvoice_ui_labels(frm.doc.company).then((labels) => {
+                const documents = labels.documents || ["XML", "PDF"];
+                if (!has_xml && !is_rejected && documents.includes("XML")) {
+                    frm.add_custom_button(__('XML'), function () {
+                        frappe.call({
+                            method: "einvoice_erpgulf.core.attach.get_document_xml",
+                            args: {
+                                doctype: "Purchase Invoice",
+                                invoice_name: frm.doc.name
+                            },
+                            freeze: true,
+                            freeze_message: __("Fetching Document XML..."),
+                            callback: function (r) {
+                                if (r.message && r.message.file_url) {
+                                    frappe.msgprint({
+                                        title: __("Document XML"),
+                                        message: `<p>XML fetched and attached to this invoice.</p><p><a href="${r.message.file_url}" target="_blank">${__("Open XML")}</a></p>`,
+                                        indicator: "green"
+                                    });
+                                    frm.reload_doc();
+                                }
                             }
-                        }
-                    });
-                }, __('Get Document'));
-            }
+                        });
+                    }, __('Get Document'));
+                }
 
-            if (!has_pdf && !is_rejected) {
-                frm.add_custom_button(__('PDF'), function () {
-                    frappe.call({
-                        method: "einvoice_erpgulf.core.attach.get_document_pdf",
-                        args: {
-                            doctype: "Purchase Invoice",
-                            invoice_name: frm.doc.name
-                        },
-                        freeze: true,
-                        freeze_message: __("Fetching Document PDF..."),
-                        callback: function (r) {
-                            if (r.message && r.message.file_url) {
-                                frappe.msgprint({
-                                    title: __("Document PDF"),
-                                    message: `<p>PDF fetched and attached to this invoice.</p><p><a href="${r.message.file_url}" target="_blank">${__("Open PDF")}</a></p>`,
-                                    indicator: "green"
-                                });
-                                frm.reload_doc();
+                if (!has_pdf && !is_rejected && documents.includes("PDF")) {
+                    frm.add_custom_button(__('PDF'), function () {
+                        frappe.call({
+                            method: "einvoice_erpgulf.core.attach.get_document_pdf",
+                            args: {
+                                doctype: "Purchase Invoice",
+                                invoice_name: frm.doc.name
+                            },
+                            freeze: true,
+                            freeze_message: __("Fetching Document PDF..."),
+                            callback: function (r) {
+                                if (r.message && r.message.file_url) {
+                                    frappe.msgprint({
+                                        title: __("Document PDF"),
+                                        message: `<p>PDF fetched and attached to this invoice.</p><p><a href="${r.message.file_url}" target="_blank">${__("Open PDF")}</a></p>`,
+                                        indicator: "green"
+                                    });
+                                    frm.reload_doc();
+                                }
                             }
-                        }
-                    });
-                }, __('Get Document'));
-            }
+                        });
+                    }, __('Get Document'));
+                }
+            });
         }
     }
 });

@@ -11,6 +11,9 @@ DEFAULT_TOKEN_TTL_SEC = 55 * 60
 class BaseAdapter:
    
     AUTO_FETCH_DOCUMENTS_ON_SUBMIT = True
+    # Documents get_document_xml / get_document_pdf return for a sent invoice.
+    # The invoice forms show a "Get Document" button only for these.
+    DOCUMENT_DOWNLOADS = ("XML", "PDF")
 
     def __init__(self, settings, profile=None):
         """settings: the active E-Invoice Provider Settings doc for one

@@ -24,6 +24,7 @@ from einvoice_erpgulf.core.codes import country_code_mapping, uom_to_unece_table
 from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 from einvoice_erpgulf.core.numbers import dec, money, qty
 from einvoice_erpgulf.core.registry import get_profile
+from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 OM_PEPPOL_SCHEME = "0248"
 BASE_CURRENCY = "OMR"
@@ -397,7 +398,7 @@ def invoice_lines(doc, profile, d):
     default_rate = flt(doc.taxes[0].rate) if doc.get("taxes") else 0.0
     lines, breakdown = [], {}
 
-    for idx, item in enumerate(doc.items, 1):
+    for idx, item in enumerate(einvoice_lines(doc), 1):
         item_qty = abs(flt(item.qty))
         if not item_qty:
             frappe.throw(_("Quantity must not be zero for item {0}").format(item.item_code))
