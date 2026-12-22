@@ -5,6 +5,9 @@ Covoro takes the same UBL 2.1 PINT-AE XML as the other UAE providers
 - no CustomizationID / ProfileID: Covoro adds them;
 - every document is an <Invoice>; a credit note has InvoiceTypeCode 381
   (261 when self-billed) and DiscrepancyResponse/ResponseCode (Master A9);
+- a document whose lines are all out of scope of tax (category O) is an
+  "invoice out of scope of tax" (480), and its credit note is a "credit note
+  related to goods or services" (81), as in Covoro's mapping for Grand Hyper;
 - every item has CommodityClassification (item type, RCM nature, HS code)
   and, for services, AdditionalItemIdentification (SAC). Validation rules
   12-15: item type always; HS for goods, SAC for services, both for "Both";
@@ -33,6 +36,7 @@ REVERSE_CHARGE_RATE = "5"  # UAE VAT rate; Covoro rule 9 wants it on AE categori
 BANK_TRANSFER_CODES = ("30", "31", "42", "58")  # need PayeeFinancialAccount/ID
 IBAN = re.compile(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}")  # ISO 13616 shape; AE is 23 characters
 NO_AUTHORITY_BUYERS = ("9900000098", "9900000099")  # Covoro's endpoints for buyers without a TIN
+OUT_OF_SCOPE_TYPES = {"380": "480", "381": "81"}  # invoice / credit note when every line is category O
 RENAMED = {
 	"CreditNoteTypeCode": "InvoiceTypeCode",
 	"CreditNoteLine": "InvoiceLine",
@@ -66,6 +70,7 @@ def build_covoro_xml(adapter, doc):
 	if reason:
 		_insert_before_first(root, _discrepancy(reason), AFTER_DISCREPANCY)
 	_apply_tax_rules(root)
+	_apply_out_of_scope_type(root)
 	_mark_iban(root)
 
 	lines = root.findall("cac:InvoiceLine", NS)
@@ -226,6 +231,14 @@ def _apply_tax_rules(root):
 				extra = node.find(f"cbc:{tag}", NS)
 				if extra is not None:
 					node.remove(extra)
+
+
+def _apply_out_of_scope_type(root):
+	"""480 / 81 when every line's tax category is O. Self-billed codes stay."""
+	categories = {node.text for node in root.findall("cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory/cbc:ID", NS)}
+	type_code = root.find("cbc:InvoiceTypeCode", NS)
+	if categories == {"O"} and type_code is not None and type_code.text in OUT_OF_SCOPE_TYPES:
+		type_code.text = OUT_OF_SCOPE_TYPES[type_code.text]
 
 
 def _mark_iban(root):

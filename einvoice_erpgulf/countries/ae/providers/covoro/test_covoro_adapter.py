@@ -125,6 +125,19 @@ class TestCovoroXml(UnitTestCase):
 		self.assertEqual(names.index("DiscrepancyResponse") + 1, names.index("BillingReference"))
 		self.assertEqual(root.findtext("cac:DiscrepancyResponse/cbc:ResponseCode", namespaces=NS), "DL8.61.1.A")
 
+	def test_out_of_scope_type_codes(self):
+		out = (("O", 0), ("O", 0))
+		root = build(invoice([row(1), row(2)]), pint_xml(lines=out))
+		self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=NS), "480")
+		root = build(invoice([row(1), row(2)], credit=True), pint_xml(credit=True, lines=out))
+		self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=NS), "81")
+
+	def test_mixed_lines_keep_the_standard_type_code(self):
+		root = build(invoice([row(1), row(2)]), pint_xml(lines=(("O", 0), ("S", 5))))
+		self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=NS), "380")
+		root = build(invoice([row(1), row(2)], credit=True), pint_xml(credit=True, lines=(("O", 0), ("S", 5))))
+		self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=NS), "381")
+
 	def test_party_and_payment_checks(self):
 		party = (
 			'<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>S</cbc:RegistrationName>'
