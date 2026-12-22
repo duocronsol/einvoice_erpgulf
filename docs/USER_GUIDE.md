@@ -104,6 +104,8 @@ On each **Mode of Payment** used for POS or payment entries, fill *Payment Means
 
 Hover the small info icon next to each field for a one-line explanation; clicking it opens the field reference.
 
+**Sales inside the VAT group.** A sale between members of one UAE VAT group is out of scope of VAT. When the customer's *Tax ID* is the selling company's TRN, saving the invoice sets *VAT Category* to **O - Not subject to VAT**. Covoro then sends it as type 480, or 81 for a credit note. This applies only to companies where e-invoicing is enabled. The taxes on the invoice do not change: leave out the VAT rows on these invoices. If you move a saved draft to another customer, *VAT Category* goes back to S.
+
 **Discounts.** A discount on an item row (*Discount %* or *Discount Amount*) is applied to that row's rate by ERPNext and is sent to every ASP as the discounted line value; the FTA sees the net price, not a separate allowance. An invoice-level *Additional Discount* is sent as a document allowance by Suntech and Flick. With Marmin it is not transmitted yet, so the FTA copy would show the undiscounted total: until that is fixed, put discounts on the item rows when Marmin is the ASP, not in *Additional Discount*. Free-of-charge items (100% discount) go out as zero-rate lines.
 
 ### 2.2 What happens on Submit
