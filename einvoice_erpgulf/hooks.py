@@ -141,6 +141,7 @@ doc_events = {
         "validate": "einvoice_erpgulf.core.validation.validate_company_provider",
     },
     "Sales Invoice": {
+        "before_insert": "einvoice_erpgulf.core.invoice_status.reset_on_insert",
         "on_submit": "einvoice_erpgulf.core.submit_sales.generate_and_send_einvoice",
         "before_submit": [
             "einvoice_erpgulf.core.validation.validate_accredited_service_provider",
@@ -149,6 +150,7 @@ doc_events = {
         "before_cancel": "einvoice_erpgulf.core.validation.block_cancel_if_reported",
     },
     "Purchase Invoice": {
+        "before_insert": "einvoice_erpgulf.core.invoice_status.reset_on_amend",
         "on_submit": "einvoice_erpgulf.core.send_purchase.generate_and_send_einvoice",
         "before_submit": "einvoice_erpgulf.core.validation.validate_accredited_service_provider",
         "before_cancel": "einvoice_erpgulf.core.validation.block_cancel_if_reported",
