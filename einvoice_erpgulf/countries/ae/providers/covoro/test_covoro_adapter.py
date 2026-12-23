@@ -69,7 +69,7 @@ def pint_xml(credit=False, lines=(("S", 5), ("AE", 0))):
 def row(idx, item_type="G - Goods", hs="8471", sac=None):
 	return frappe._dict(
 		idx=idx, item_code=None, item_name=f"Item {idx}", item_tax_template=None,
-		custom_item_type_codes=item_type, custom_hs_code_=hs, custom_sac_code=sac,
+		custom_item_type_codes=item_type, custom_hs_code_=hs, custom_sac_code=sac, barcode="4012345123456",
 	)
 
 
@@ -82,7 +82,13 @@ def invoice(rows, credit=False, reason="DL8.61.1.A-Cancellation", rcm="DL8.48.8.
 
 
 def build(doc, xml):
-	with patch("einvoice_erpgulf.countries.ae.pint_ae.build_pint_ae", return_value=xml):
+	"""Lines, codes and tax rules only; test_covoro_document.py covers the document level."""
+	module = "einvoice_erpgulf.countries.ae.providers.covoro.covoro_xml"
+	with (
+		patch("einvoice_erpgulf.countries.ae.pint_ae.build_pint_ae", return_value=xml),
+		patch(f"{module}.apply_transaction_details"),
+		patch(f"{module}.check_against_invoice"),
+	):
 		return etree.fromstring(build_covoro_xml(None, doc))
 
 
@@ -105,6 +111,16 @@ class TestCovoroXml(UnitTestCase):
 		# UBL order: identifications, classification, then the tax category
 		names = [etree.QName(c).localname for c in second.find("cac:Item", NS)]
 		self.assertLess(names.index("CommodityClassification"), names.index("ClassifiedTaxCategory"))
+
+	def test_reverse_charge_needs_the_barcode(self):
+		doc = invoice([row(1)])
+		root = build(doc, pint_xml(lines=(("AE", 0),)))
+		node = root.find("cac:InvoiceLine/cac:Item/cac:StandardItemIdentification/cbc:ID", NS)
+		self.assertEqual((node.text, node.get("schemeID")), ("4012345123456", "0160"))
+		doc["items"][0].barcode = None
+		with self.assertRaisesRegex(frappe.ValidationError, "barcode"):
+			build(doc, pint_xml(lines=(("AE", 0),)))
+		frappe.clear_messages()
 
 	def test_tax_rules(self):
 		root = build(invoice([row(1), row(2), row(3)]), pint_xml(lines=(("S", 5), ("AE", 0), ("O", 0))))

@@ -79,13 +79,14 @@ A line may hold only the fields below. They are the item fields that Covoro's e-
 | `item_code` | Yes, or `item_name` | Seller's item identifier | Your item code. It does not have to exist in ERPNext. |
 | `item_name` | Recommended | Item name | Defaults to `item_code`. |
 | `description` | No | Item description | Defaults to `item_name`. |
-| `qty` | Yes | Invoiced quantity | Not 0. Negative on a return (credit note), as in `items`. |
+| `qty` | Yes | Invoiced quantity | Not 0. Covoro takes 2 decimals: 2.375 is sent as 2.38 and the unit price is adjusted, so the line amount stays the same. Negative on a return (credit note), as in `items`. |
 | `uom` | Yes | Unit of measure code | The ERPNext unit name, such as `Nos` or `Kg`. |
 | `rate` | Yes, or `amount` | Item gross price | Price per unit before VAT. |
 | `amount` | No | | Defaults to `qty` × `rate`. |
 | `net_rate` | No | Item net price | Send it when the invoice has a document discount. Defaults to `rate`. |
 | `net_amount` | No | Invoice line net amount | Send it when the invoice has a document discount. Defaults to `amount`. |
 | `item_tax_template` | Yes | Tax category and rate | The company's Item Tax Template, such as `Sales - UAE VAT 5%- <ABBR>` or `ZERO VAT - SALES - <ABBR>`. It gives the line's VAT category and rate. |
+| `barcode` | For reverse charge (`AE`) | Item standard identifier (GTIN) | Defaults to the first barcode of the Item. |
 | `custom_item_type_codes` | Yes, unless the item exists in ERPNext with it | Item type | `G - Goods`, `S - Services` or `B - Both`. |
 | `custom_hs_code_` | For goods (`G`, `B`) | Item classification (HS) | HS code. |
 | `custom_sac_code` | For services (`S`, `B`) | Service accounting code (SAC) | SAC code. |

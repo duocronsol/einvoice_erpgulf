@@ -109,7 +109,7 @@ def _apply_legal_registrations(root, doc, profile):
 def _apply_payment_means(root, doc):
 	"""PaymentMeansCode from the first payment row's Mode of Payment
 	(custom_payment_means_codes, e.g. "10 - Cash"). For bank transfers the
-	company IBAN goes in PayeeFinancialAccount (ibr-192-ae)."""
+	seller's IBAN goes in PayeeFinancialAccount (ibr-192-ae)."""
 	code = None
 	for row in doc.get("payments") or []:
 		if row.mode_of_payment:
@@ -130,7 +130,7 @@ def _apply_payment_means(root, doc):
 		if payee is None:
 			bank = frappe.db.get_value(
 				"Bank Account",
-				{"company": doc.company, "is_company_account": 1, "disabled": 0},
+				_payee_account_filters(doc),
 				["iban", "bank_account_no", "account_name"],
 				order_by="is_default desc",
 				as_dict=True,
@@ -146,6 +146,13 @@ def _apply_payment_means(root, doc):
 		pm.remove(payee)  # cash, card...: no bank account
 
 
+def _payee_account_filters(doc):
+	"""The seller is paid: the supplier on a self-billed invoice, else the company."""
+	if doc.doctype == "Purchase Invoice":
+		return {"party_type": "Supplier", "party": doc.supplier, "disabled": 0}
+	return {"company": doc.company, "is_company_account": 1, "disabled": 0}
+
+
 def _apply_delivery(root, doc, profile):
 	"""cac:Delivery (IBG-13) for exports. ibr-152-ae: when the delivery
 	country isn't AE, the deliver-to address needs line 1 (IBT-075),
@@ -157,7 +164,7 @@ def _apply_delivery(root, doc, profile):
 	if not address:
 		return
 	country, subdivision = profile.resolve_address_codes(address)
-	if country == "AE":
+	if country == "AE" and profile.transaction_type_flags(doc)[6] != "1":  # e-commerce needs it in the UAE too
 		return
 
 	missing = [
@@ -171,7 +178,7 @@ def _apply_delivery(root, doc, profile):
 	]
 	if missing:
 		frappe.throw(
-			_("Export invoice: deliver-to Address {0} is missing {1} (PINT-AE ibr-152-ae).").format(
+			_("Deliver-to Address {0} is missing {1} (PINT-AE ibr-152-ae).").format(
 				address.name, ", ".join(missing)
 			)
 		)

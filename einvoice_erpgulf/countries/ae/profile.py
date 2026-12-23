@@ -84,6 +84,7 @@ class AeProfile(PintProfile):
 
 	tax_codes = VAT_CODES
 	tax_category_labels = VAT_CATEGORY_LABELS
+	standard_rate = 5.0
 	region_field = "emirate"
 	region_codes = EMIRATE_CODES
 	region_required = True  # PINT-AE IBR-144-ae

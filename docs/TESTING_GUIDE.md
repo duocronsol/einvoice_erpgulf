@@ -91,6 +91,25 @@ Test data used below (adjust to what your ASP sandbox accepts):
 | 4.3 | Partial return | Return 1 of 2 laptops | Accepted; amounts half of the original |
 | 4.4 | Credit note without original | Company: tick *Allow credit-note without original invoice in the system*. New Sales Invoice, *Is Return*, *Return Against For UAE E-invoice* = `INV-OLD-001`, *Skip Validation for Credit Note* ticked, negative qty | ERPNext accepts the return (no "returned items" validation error); ASP accepts with the external reference |
 
+### Covoro: what each document needs
+
+Tested in the Covoro sandbox on 2026-12-23.
+
+| Document | Needs | Sent as |
+| --- | --- | --- |
+| Standard, zero rated | VAT Category on the Item Tax Template or the invoice | 380 |
+| Exempt only | VAT Exemption Reason Code | 480 |
+| Out of scope only | VAT Category O | 480 |
+| Reverse charge | RCM Nature Code, and a barcode on the Item | 380 |
+| Credit note | Reason code, and the original invoice (Return Against, or Return Against for E-Invoice). Only "VD-Volume Discount" needs no original | 381, or 81 when out of scope or exempt |
+| Summary invoice | From Date and To Date | 380 |
+| Free trade zone | FZ Beneficiary ID on the Customer | 380 |
+| Export | Shipping address outside the UAE | 380 |
+| Foreign currency | Exchange rate on the invoice | 380 |
+| Self-billed | Supplier address, and the supplier's Bank Account with IBAN | 389, or 261 for the credit note |
+
+An invoice whose net total, VAT or grand total differs from its e-invoice is not sent.
+
 ## 5. Bulk submission
 
 | # | Test | Steps | Expected |
