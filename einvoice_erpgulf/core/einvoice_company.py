@@ -113,8 +113,20 @@ def validate_use_parent(doc):
 
 
 def extend_bootinfo(bootinfo):
-	"""Forms show e-invoice buttons only for these companies (public/js)."""
+	"""Forms show e-invoice buttons only for these companies (public/js).
+
+	einvoice_countries and einvoice_company_countries drive the depends_on of the
+	country fields: a Kuwait invoice shows no UAE or Oman field. Invoices keep no
+	reliable country of their own (custom_company_country is empty on old ones).
+	"""
+	from einvoice_erpgulf.core.registry import _countries
+
 	bootinfo.einvoice_companies = EInvoiceCompany.enabled_names()
+	countries = list(_countries())
+	bootinfo.einvoice_countries = countries
+	bootinfo.einvoice_company_countries = dict(
+		frappe.get_all("Company", filters={"country": ["in", countries]}, fields=["name", "country"], as_list=True)
+	)
 
 
 def _uses_parent(row):
