@@ -10,6 +10,7 @@ from einvoice_erpgulf.core.attach import attach_document_xml as get_document_xml
 from einvoice_erpgulf.core.attach import attach_document_pdf as get_document_pdf
 from einvoice_erpgulf.core.validation import success_log
 from einvoice_erpgulf.core.permissions import load_invoice
+from einvoice_erpgulf.core.invoice_status import can_send, may_send
 
 def send_invoice_to_provider(doc, method=None):
     """On Purchase Invoice Submit and after JSON generation, send it"""
@@ -56,6 +57,8 @@ def generate_and_send_einvoice(doc, method=None):
         return
     if not EInvoiceCompany(doc.company).enabled:
         return  # e-invoicing is switched off for this company
+    if not may_send(doc, method):
+        return  # sent already, or it came in with its Document ID
 
     try:
         settings = get_active_provider_settings(doc.company)
@@ -164,10 +167,8 @@ def bulk_send_invoices(invoices: list | str):
             doc = load_invoice("Purchase Invoice", invoice, "submit")
             einvoice_enabled = EInvoiceCompany(doc.company).enabled
 
-            status = doc.custom_einvoice_status
-
-            # Skip already submitted invoices
-            if status == "Success":
+            # Skip invoices the provider accepted, or that came in with a Document ID
+            if not can_send(doc.custom_einvoice_status, doc.custom_reporting_status):
                 skipped.append(invoice)
                 continue
 
