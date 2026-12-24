@@ -24,12 +24,14 @@ EXPORT_ENDPOINT = "9900000099"  # a buyer abroad with no electronic address
 VOLUME_DISCOUNT = "VD"  # the only credit note reason without a preceding invoice
 HEADER_BEFORE_PERIOD = ("TaxCurrencyCode", "DocumentCurrencyCode")
 HEADER_BEFORE_BENEFICIARY = "AccountingCustomerParty"
+AFTER_ORDER = ("BillingReference", "AccountingSupplierParty")
 
 
 def apply_transaction_details(root, doc):
 	"""Period, beneficiary and currency. Throws when a flag misses its data."""
 	flags = root.findtext("cbc:ProfileExecutionID", default="", namespaces=NS).ljust(8, "0")
 	_apply_currency(root, doc)
+	_apply_order_reference(root)
 	_apply_period(root, doc, flags)
 	_apply_beneficiary(root, doc, flags)
 	_apply_buyer_endpoint(root, doc, flags)
@@ -110,6 +112,18 @@ def _apply_currency(root, doc):
 			amount.set("currencyID", AED)
 
 
+def _apply_order_reference(root):
+	"""The purchase order is IBT-013; the shared builder writes it as the buyer reference (IBT-010)."""
+	buyer_reference = root.find("cbc:BuyerReference", NS)
+	if buyer_reference is None:
+		return
+	order = el("cac", "OrderReference")
+	order.append(el("cbc", "ID", buyer_reference.text))
+	root.remove(buyer_reference)
+	following = next(n for n in (root.find(f"cac:{tag}", NS) for tag in AFTER_ORDER) if n is not None)
+	following.addprevious(order)
+
+
 def _apply_period(root, doc, flags):
 	"""From Date / To Date and the billing frequency (rules 2, 3 and 5)."""
 	start, end = doc.get("from_date"), doc.get("to_date")
@@ -127,7 +141,7 @@ def _apply_period(root, doc, flags):
 	period.append(el("cbc", "EndDate", end))
 	if frequency:
 		period.append(el("cbc", "DescriptionCode", frequency))
-	after = next(n for n in (root.find(f"cbc:{tag}", NS) for tag in ("BuyerReference", *HEADER_BEFORE_PERIOD)) if n is not None)
+	after = next(n for n in (root.find(f"cbc:{tag}", NS) for tag in HEADER_BEFORE_PERIOD) if n is not None)
 	insert_after(root, after, period)
 
 

@@ -72,6 +72,19 @@ class TestDocument(unittest.TestCase):
 		self.assertEqual(root.find("cac:InvoiceLine/cac:ItemPriceExtension/cbc:Amount", NS).get("currencyID"), "AED")
 		self.refused("exchange rate", cd._apply_currency, document(), invoice(currency="USD"))
 
+	def test_purchase_order(self):
+		root = document()
+		currency = root.find("cbc:DocumentCurrencyCode", NS)
+		currency.addnext(pint_ae.el("cac", "AccountingSupplierParty"))
+		currency.addnext(pint_ae.el("cbc", "BuyerReference", "PO-7"))
+		cd._apply_order_reference(root)
+		cd._apply_period(root, invoice(from_date="2026-12-01", to_date="2026-12-31"), "00010000")
+		self.assertIsNone(root.find("cbc:BuyerReference", NS))
+		self.assertEqual(root.findtext("cac:OrderReference/cbc:ID", namespaces=NS), "PO-7")
+		order = [n.tag.split("}")[1] for n in root][4:7]
+		self.assertEqual(order, ["InvoicePeriod", "OrderReference", "AccountingSupplierParty"])
+		cd._apply_order_reference(root)  # no purchase order: nothing to add
+
 	def test_period(self):
 		self.refused("From Date", cd._apply_period, document(), invoice(), "00010000")
 		self.refused("before From Date", cd._apply_period, document(), invoice(from_date="2026-12-31", to_date="2026-12-01"), "0" * 8)
