@@ -73,6 +73,7 @@ Test data used below (adjust to what your ASP sandbox accepts):
 | 3.12b | VAT group customer | Customer whose *Tax ID* is the company's TRN, no VAT rows → Save | *VAT Category* becomes *O - Not subject to VAT*; Covoro XML type 480 with VAT 0. Change to another customer and save: back to *S* |
 | 3.13 | B2C customer | Customer Walk-in (Is B2C Customer) | Accepted without a buyer TRN |
 | 3.14 | Transaction type | *Invoice Transaction Type Code* = `XXXXXXX1 : Export transaction`, foreign customer | Accepted; export flag set |
+| 3.14b | Transaction type is mandatory | New invoice of a UAE company with e-invoicing. Clear *Invoice Transaction Type Code* → Submit | Refused with a message to select the type. The default on a new invoice is `XXXXXXXX : Standard invoice`, sent as `00000000` |
 | 3.15 | Summary invoice | *Frequency Billing Code List* = MTH | Accepted with invoice period |
 | 3.16 | Foreign currency | Invoice in USD with exchange rate | Accepted; totals and AED tax amount present (check XML) |
 | 3.17 | Line discount | 10% *Discount %* on an item row | Accepted; the line goes out at the discounted rate; totals in the ASP portal equal ERPNext's grand total |

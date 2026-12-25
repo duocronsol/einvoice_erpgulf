@@ -10,7 +10,7 @@ frappe.ui.form.on('Purchase Invoice', {
                 url: 'https://docs.claudion.com/Claudion-Docs/Field%20Reference'
             },
             'custom_invoice_transaction_type_code': {
-                text: "A flag-based code where each position activates a special transaction type. Set a position to '1' to enable it; leave as 'X' if not applicable. Multiple flags can be combined.",
+                text: "The type of transaction. Standard invoice is the default and fits a normal sale. Select another type only for a special case, such as a summary tax invoice, a free zone sale or an export.",
                 url: 'https://docs.claudion.com/Claudion-Docs/Field%20Reference'
             },
             'custom_payment_means_codes': {

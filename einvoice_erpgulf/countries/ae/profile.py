@@ -68,6 +68,9 @@ LEGAL_REGISTRATION_TYPES = {
 # Credit-note / debit-note reason codes (BTAE-19 discrepancy codes)
 DISCREPANCY_CODES = {"DL8.61.1.A", "DL8.61.1.B", "DL8.61.1.C", "DL8.61.1.D", "DL8.61.1.E", "VD"}
 
+# custom_invoice_transaction_type_code option with no BTAE-02 flag set (00000000)
+STANDARD_TRANSACTION_TYPE = "XXXXXXXX : Standard invoice"
+
 
 class AeProfile(PintProfile):
 	country_code = "AE"
@@ -99,6 +102,17 @@ class AeProfile(PintProfile):
 
 	def region_names(self):
 		return [EMIRATE_NAMES_TEXT]
+
+	def validate_document(self, doc):
+		"""BTAE-02 is mandatory. Frappe checks mandatory_depends_on only in the
+		browser, so API and bulk submits are checked here."""
+		if not transaction_type_pattern(doc):
+			frappe.throw(
+				_("Select the Invoice Transaction Type Code on {0}. For a normal invoice, select {1}.").format(
+					doc.name, STANDARD_TRANSACTION_TYPE
+				),
+				title=_("Invoice Transaction Type Code Required"),
+			)
 
 	# PINT-AE transaction type flags (BTAE-02) are read off the invoice
 	transaction_type_pattern = staticmethod(lambda doc: transaction_type_pattern(doc))

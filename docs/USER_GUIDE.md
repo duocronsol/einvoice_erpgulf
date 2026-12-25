@@ -97,7 +97,7 @@ On each **Mode of Payment** used for POS or payment entries, fill *Payment Means
 | VAT Category | Always | S Standard rated · Z Zero rated · E Exempt · AE Reverse charge · O Not subject to VAT · N Margin scheme |
 | VAT Exemption Reason Code | VAT Category = E | DL8.46.1 – DL8.46.4 |
 | RCM Nature Code | VAT Category = AE | DL8.48.x codes |
-| Invoice Transaction Type Code | When the supply is special | Free trade zone, Deemed supply, Margin scheme, Summary, Continuous, Disclosed agent, E-commerce, Export |
+| Invoice Transaction Type Code | Always (mandatory for UAE companies with e-invoicing) | *Standard invoice* is the default. For a special supply, select the type: Free trade zone, Deemed supply, Margin scheme, Summary, Continuous, Disclosed agent, E-commerce, Export |
 | Frequency Billing Code List, Invoice Note | Periodic / summary invoices | DLY, WKY, MTH … or OTH + note |
 | Credit Note Reason Code | Credit notes (Is Return) | DL8.61.1.A Cancellation … VD Void |
 | Skip Validation for Credit Note | Credit notes without an original invoice in ERPNext | Lets ERPNext accept a return whose items were never invoiced here |
