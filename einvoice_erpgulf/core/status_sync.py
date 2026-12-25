@@ -81,57 +81,100 @@ def refresh_invoice_status(doctype, invoice_name):
 
 
 def sync_pending_invoices():
-    """Scheduled every 5 minutes (hooks.py). For every ASP: submitted
-    invoices of e-invoicing companies from the last SYNC_LOOKBACK_DAYS days
-    that have a Document ID and are not final yet, or are still missing
-    XML / PDF."""
+    """Scheduled every 5 minutes (hooks.py). For each Provider Settings row:
+    the submitted invoices of the last SYNC_LOOKBACK_DAYS days that still need
+    work, SYNC_BATCH_SIZE at a time.
+
+    Invoices that need no work are not selected. They used to fill the batch:
+    Covoro never gives a PDF, so every delivered invoice matched "PDF not set",
+    and once 50 of them existed no pending invoice was checked any more."""
     since = frappe.utils.add_days(frappe.utils.nowdate(), -SYNC_LOOKBACK_DAYS)
-    companies = EInvoiceCompany.enabled_names()
-    if not companies:
-        return
+    for settings_name, companies in _companies_by_settings().items():
+        try:
+            adapter = get_adapter(frappe.get_doc("E-Invoice Provider Settings", settings_name))
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), f"E-Invoice Status Sync Error - {settings_name}")
+            continue
+        if not _flag(adapter, "STATUS_SYNC_ENABLED", True):
+            continue
 
-    for doctype in INVOICE_DOCTYPES:
-        rows = frappe.get_all(
-            doctype,
-            # custom_document_id defaults to "Not Submitted": that is not a sent invoice.
-            filters=[
-                [doctype, "docstatus", "=", 1],
-                [doctype, "company", "in", companies],
-                [doctype, "custom_document_id", "is", "set"],
-                [doctype, "custom_document_id", "not in", [NOT_SUBMITTED]],
-                [doctype, "posting_date", ">=", since],
-            ],
-            or_filters=[
-                [doctype, "custom_reporting_status", "is", "not set"],
-                [doctype, "custom_reporting_status", "not in", list(DEFAULT_FINAL_STATUSES)],
-                [doctype, "custom_document_xml", "is", "not set"],
-                [doctype, "custom_document_pdf", "is", "not set"],
-            ],
-            fields=["name", "custom_reporting_status", "custom_document_xml", "custom_document_pdf"],
-            order_by="modified asc",
-            limit=SYNC_BATCH_SIZE,
-        )
+        final = _final_statuses(adapter)
+        for doctype in INVOICE_DOCTYPES:
+            for row in _next_batch(doctype, settings_name, companies, final, since):
+                _sync_row(doctype, row, adapter, final)
 
-        for row in rows:
-            try:
-                doc = frappe.get_doc(doctype, row.name)
-                adapter = _adapter_for(doc)
-                if not _flag(adapter, "STATUS_SYNC_ENABLED", True):
-                    continue
 
-                status = (row.custom_reporting_status or "").lower()
-                if status in _final_statuses(adapter):
-                    # Final already. Only a reported invoice can still be
-                    # waiting for its XML / PDF; rejected / failed never get one.
-                    if status != "reported":
-                        continue
-                    if _flag(adapter, "ATTACH_DOCUMENTS_IN_SYNC", True):
-                        attach_missing_documents(doctype, row.name)
-                        frappe.db.commit()  # nosemgrep: frappe-manual-commit
-                        continue
-                    # This adapter attaches files inside get_document_status.
+def _companies_by_settings():
+    """{Provider Settings row: [companies]} for every e-invoicing company.
+    A company without an enabled row sent nothing that needs checking."""
+    groups = {}
+    for company in EInvoiceCompany.enabled_names():
+        settings_name = EInvoiceCompany(company).settings_name()
+        if settings_name:
+            groups.setdefault(settings_name, []).append(company)
+    return groups
 
-                refresh_invoice_status(doctype, row.name)
-            except Exception:
-                frappe.db.rollback()
-                frappe.log_error(frappe.get_traceback(), f"E-Invoice Status Sync Error - {row.name}")
+
+def _next_batch(doctype, settings_name, companies, final, since):
+    """The next SYNC_BATCH_SIZE invoices by name after the last one checked,
+    starting again from the first at the end. Invoices that stay pending for
+    days then cannot keep the others out of the batch."""
+    key = f"einvoice_status_sync:{doctype}:{settings_name}"
+    after = frappe.cache().get_value(key)
+    rows = _needs_work(doctype, companies, final, since, after)
+    if after and len(rows) < SYNC_BATCH_SIZE:
+        seen = {row.name for row in rows}
+        rows += [row for row in _needs_work(doctype, companies, final, since) if row.name not in seen][
+            : SYNC_BATCH_SIZE - len(rows)
+        ]
+    if rows:
+        frappe.cache().set_value(key, rows[-1].name)
+    else:
+        frappe.cache().delete_value(key)
+    return rows
+
+
+def _needs_work(doctype, companies, final, since, after=None):
+    """Sent invoices whose status is not final, and final "reported" ones that
+    still miss their XML or PDF (only where "reported" is final)."""
+    inv = frappe.qb.DocType(doctype)
+    status = inv.custom_reporting_status
+    needs_status = _unset(status) | status.notin(final)
+    if "reported" in final:
+        missing_file = _unset(inv.custom_document_xml) | _unset(inv.custom_document_pdf)
+        needs_status = needs_status | ((status == "reported") & missing_file)
+
+    query = (
+        frappe.qb.from_(inv)
+        .select(inv.name, status.as_("custom_reporting_status"))
+        .where(inv.docstatus == 1)
+        .where(inv.company.isin(companies))
+        # custom_document_id defaults to "Not Submitted": that is not a sent invoice.
+        .where(inv.custom_document_id.notin(["", NOT_SUBMITTED]))
+        .where(inv.posting_date >= since)
+        .where(needs_status)
+        .orderby(inv.name)
+        .limit(SYNC_BATCH_SIZE)
+    )
+    if after:
+        query = query.where(inv.name > after)
+    return query.run(as_dict=True)
+
+
+def _unset(field):
+    return field.isnull() | (field == "")
+
+
+def _sync_row(doctype, row, adapter, final):
+    """A final row here is a reported invoice missing XML / PDF. Adapters that
+    attach files inside get_document_status get the status call instead."""
+    try:
+        status = (row.custom_reporting_status or "").lower()
+        if status in final and _flag(adapter, "ATTACH_DOCUMENTS_IN_SYNC", True):
+            attach_missing_documents(doctype, row.name)
+            frappe.db.commit()  # nosemgrep: frappe-manual-commit
+        else:
+            refresh_invoice_status(doctype, row.name)
+    except Exception:
+        frappe.db.rollback()
+        frappe.log_error(frappe.get_traceback(), f"E-Invoice Status Sync Error - {row.name}")

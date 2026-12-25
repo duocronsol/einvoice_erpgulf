@@ -5,13 +5,16 @@ Covoro takes the same UBL 2.1 PINT-AE XML as the other UAE providers
 - no CustomizationID / ProfileID: Covoro adds them;
 - every document is an <Invoice>; a credit note has InvoiceTypeCode 381
   (261 when self-billed) and DiscrepancyResponse/ResponseCode (Master A9);
+- a document whose lines are all exempt or out of scope of tax (categories E
+  and O) is an "invoice out of scope of tax" (480), and its credit note is a "credit note
+  related to goods or services" (81), as in Covoro's mapping for Grand Hyper;
 - every item has CommodityClassification (item type, RCM nature, HS code)
   and, for services, AdditionalItemIdentification (SAC). Validation rules
   12-15: item type always; HS for goods, SAC for services, both for "Both";
   the RCM nature only on reverse charge lines.
 - tax categories per rules 8-10: reverse charge carries the VAT rate (the
-  tax amount stays 0), "not subject to tax" has no rate, and only exempt
-  lines carry an exemption reason.
+  tax amount stays 0) and the item's barcode (GTIN), "not subject to tax" and
+  exempt have no rate, and only exempt lines carry an exemption reason.
 - a party registered by trade licence needs the issuing authority, and a
   bank transfer needs the payee's IBAN (checked before sending);
 - the payee account has schemeID="IBAN" when it is an IBAN, as in Covoro's samples.
@@ -26,6 +29,11 @@ from lxml import etree
 from einvoice_erpgulf.core.codes import split_code
 from einvoice_erpgulf.countries.ae import pint_ae
 from einvoice_erpgulf.countries.ae.pint_ae import NS, el
+from einvoice_erpgulf.countries.ae.providers.covoro.covoro_document import (
+	apply_transaction_details,
+	check_against_invoice,
+	limit_quantity_decimals,
+)
 from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
@@ -33,6 +41,9 @@ REVERSE_CHARGE_RATE = "5"  # UAE VAT rate; Covoro rule 9 wants it on AE categori
 BANK_TRANSFER_CODES = ("30", "31", "42", "58")  # need PayeeFinancialAccount/ID
 IBAN = re.compile(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}")  # ISO 13616 shape; AE is 23 characters
 NO_AUTHORITY_BUYERS = ("9900000098", "9900000099")  # Covoro's endpoints for buyers without a TIN
+OUT_OF_SCOPE_TYPES = {"380": "480", "381": "81"}  # invoice / credit note when no line is taxable
+UNTAXED = {"E", "O"}
+SELF_BILLED_CREDIT_NOTE = {"396": "261"}  # UNCL1001 code -> Covoro's Master A1
 RENAMED = {
 	"CreditNoteTypeCode": "InvoiceTypeCode",
 	"CreditNoteLine": "InvoiceLine",
@@ -66,12 +77,16 @@ def build_covoro_xml(adapter, doc):
 	if reason:
 		_insert_before_first(root, _discrepancy(reason), AFTER_DISCREPANCY)
 	_apply_tax_rules(root)
+	_apply_type_code(root)
 	_mark_iban(root)
 
 	lines = root.findall("cac:InvoiceLine", NS)
 	for line, codes in zip(lines, item_codes, strict=True):  # the builder writes one line per item, in order
 		codes.apply(line)
+	limit_quantity_decimals(root)
+	apply_transaction_details(root, doc)
 	check_parties_and_payment(root, doc)
+	check_against_invoice(root, doc)
 	return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
 
 
@@ -83,6 +98,10 @@ def check_parties_and_payment(root, doc):
 		problems.append(
 			_("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for {1} and tick Is Company Account.").format(
 				means, doc.company
+			)
+			if doc.doctype == "Sales Invoice"
+			else _("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for supplier {1}.").format(
+				means, doc.supplier
 			)
 		)
 	if problems:
@@ -125,8 +144,8 @@ def credit_note_reason(doc):
 class ItemCodes:
 	"""Item type (G/S/B), HS code, SAC code and RCM nature of one invoice row."""
 
-	def __init__(self, idx, item_name, item_type, hs, sac, rcm):
-		self.idx, self.item_name = idx, item_name
+	def __init__(self, idx, item_name, item_type, hs, sac, rcm, gtin=None):
+		self.idx, self.item_name, self.gtin = idx, item_name, gtin
 		self.item_type, self.hs, self.sac, self.rcm = item_type, hs, sac, rcm
 
 	@classmethod
@@ -143,6 +162,7 @@ class ItemCodes:
 			_clean(row.get("custom_hs_code_") or master.custom_hs_code_),
 			_clean(row.get("custom_sac_code") or master.custom_sac_code),
 			_rcm_nature(doc, row),
+			_gtin(row),
 		)
 		codes.check()
 		return codes
@@ -175,15 +195,30 @@ class ItemCodes:
 			if not self.rcm:
 				self._fail(_("reverse charge: set RCM Nature Code on the Item Tax Template or the invoice"))
 			node.append(el("cbc", "NatureCode", self.rcm))
+			self._add_gtin(line.find("cac:Item", NS))
 		if self.hs:
 			node.append(el("cbc", "ItemClassificationCode", self.hs, listID="HS", listVersionID="1.0"))
 		return node
+
+	def _add_gtin(self, item):
+		if not self.gtin:
+			self._fail(_("reverse charge: set the barcode (GTIN)"))
+		node = el("cac", "StandardItemIdentification")
+		node.append(el("cbc", "ID", self.gtin, schemeID="0160"))
+		_insert_before_first(item, node, ("AdditionalItemIdentification", *AFTER_IDENTIFICATION, "CommodityClassification", *AFTER_CLASSIFICATION))
 
 	def _fail(self, what):
 		frappe.throw(
 			_("Row {0} ({1}): {2} on the Item. Covoro needs it.").format(self.idx, self.item_name, what),
 			title=_("Covoro e-invoice"),
 		)
+
+
+def _gtin(row):
+	"""The row's barcode, else the first barcode of the Item."""
+	if row.get("barcode"):
+		return row.barcode
+	return frappe.db.get_value("Item Barcode", {"parent": row.item_code}, "barcode", order_by="idx") if row.get("item_code") else None
 
 
 def _rcm_nature(doc, row):
@@ -219,13 +254,47 @@ def _apply_tax_rules(root):
 		percent = node.find("cbc:Percent", NS)
 		if code == "AE" and percent is not None:
 			percent.text = REVERSE_CHARGE_RATE
-		elif code == "O" and percent is not None:
+		elif code in UNTAXED and percent is not None:
 			node.remove(percent)
 		if code != "E":
 			for tag in ("TaxExemptionReasonCode", "TaxExemptionReason"):
 				extra = node.find(f"cbc:{tag}", NS)
 				if extra is not None:
 					node.remove(extra)
+	_copy_exemption_reason_to_lines(root)
+
+
+def _copy_exemption_reason_to_lines(root):
+	"""Exempt lines carry the reason too, and no VAT amount."""
+	source = next(
+		(
+			node
+			for node in root.findall("cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory", NS)
+			if node.findtext("cbc:ID", namespaces=NS) == "E"
+		),
+		None,
+	)
+	if source is None:
+		return
+	reasons = [node for tag in ("TaxExemptionReasonCode", "TaxExemptionReason") if (node := source.find(f"cbc:{tag}", NS)) is not None]
+	for line in root.findall("cac:InvoiceLine", NS):
+		target = line.find("cac:Item/cac:ClassifiedTaxCategory", NS)
+		if target.findtext("cbc:ID", namespaces=NS) == "E":
+			extension = line.find("cac:ItemPriceExtension", NS)
+			extension.remove(extension.find("cac:TaxTotal", NS))  # no VAT amount on an exempt line
+			for reason in reasons:
+				_insert_before_first(target, el("cbc", etree.QName(reason).localname, reason.text), ("TaxScheme",))
+
+
+def _apply_type_code(root):
+	"""480 / 81 when every line is exempt or out of scope; Covoro's own code for
+	a self-billed credit note."""
+	categories = {node.text for node in root.findall("cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory/cbc:ID", NS)}
+	type_code = root.find("cbc:InvoiceTypeCode", NS)
+	if type_code is not None and type_code.text in SELF_BILLED_CREDIT_NOTE:
+		type_code.text = SELF_BILLED_CREDIT_NOTE[type_code.text]
+	elif categories and categories <= UNTAXED and type_code is not None and type_code.text in OUT_OF_SCOPE_TYPES:
+		type_code.text = OUT_OF_SCOPE_TYPES[type_code.text]
 
 
 def _mark_iban(root):

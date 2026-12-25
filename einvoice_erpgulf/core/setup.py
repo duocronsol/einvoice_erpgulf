@@ -14,6 +14,7 @@ import os
 import frappe
 
 from einvoice_erpgulf.core.registry import _countries, get_profile_for_country, sync_provider_options
+from einvoice_erpgulf.countries.ae.tax_templates import fill_vat_categories
 
 
 def _country_fixture_path(profile):
@@ -100,6 +101,7 @@ def after_migrate():
 	anchor_sales_invoice_section()
 	sync_country_fields()
 	sync_provider_options()
+	fill_vat_categories()
 
 
 after_install = after_migrate

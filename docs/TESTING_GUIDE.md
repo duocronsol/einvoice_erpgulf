@@ -70,8 +70,10 @@ Test data used below (adjust to what your ASP sandbox accepts):
 | 3.10 | Exempt | VAT Category *E - Exempt from tax* → *VAT Exemption Reason Code* appears; pick DL8.46.2 | Accepted; reason code in XML |
 | 3.11 | Reverse charge | VAT Category *AE* → *RCM Nature Code* appears; pick DL8.48.8.2 | Accepted |
 | 3.12 | Per-line override | Item Tax Template with VAT Category *Z* on one line of an otherwise *S* invoice | Accepted; that line is Z, the others S (check the XML) |
+| 3.12b | VAT group customer | Customer whose *Tax ID* is the company's TRN, no VAT rows → Save | *VAT Category* becomes *O - Not subject to VAT*; Covoro XML type 480 with VAT 0. Change to another customer and save: back to *S* |
 | 3.13 | B2C customer | Customer Walk-in (Is B2C Customer) | Accepted without a buyer TRN |
 | 3.14 | Transaction type | *Invoice Transaction Type Code* = `XXXXXXX1 : Export transaction`, foreign customer | Accepted; export flag set |
+| 3.14b | Transaction type is mandatory | New invoice of a UAE company with e-invoicing. Clear *Invoice Transaction Type Code* → Submit | Refused with a message to select the type. The default on a new invoice is `XXXXXXXX : Standard invoice`, sent as `00000000` |
 | 3.15 | Summary invoice | *Frequency Billing Code List* = MTH | Accepted with invoice period |
 | 3.16 | Foreign currency | Invoice in USD with exchange rate | Accepted; totals and AED tax amount present (check XML) |
 | 3.17 | Line discount | 10% *Discount %* on an item row | Accepted; the line goes out at the discounted rate; totals in the ASP portal equal ERPNext's grand total |
@@ -89,6 +91,25 @@ Test data used below (adjust to what your ASP sandbox accepts):
 | 4.2 | Reason code required | Return without a reason code | Clear message from the app or ASP, no traceback |
 | 4.3 | Partial return | Return 1 of 2 laptops | Accepted; amounts half of the original |
 | 4.4 | Credit note without original | Company: tick *Allow credit-note without original invoice in the system*. New Sales Invoice, *Is Return*, *Return Against For UAE E-invoice* = `INV-OLD-001`, *Skip Validation for Credit Note* ticked, negative qty | ERPNext accepts the return (no "returned items" validation error); ASP accepts with the external reference |
+
+### Covoro: what each document needs
+
+Tested in the Covoro sandbox on 2026-12-23.
+
+| Document | Needs | Sent as |
+| --- | --- | --- |
+| Standard, zero rated | VAT Category on the Item Tax Template or the invoice | 380 |
+| Exempt only | VAT Exemption Reason Code | 480 |
+| Out of scope only | VAT Category O | 480 |
+| Reverse charge | RCM Nature Code, and a barcode on the Item | 380 |
+| Credit note | Reason code, and the original invoice (Return Against, or Return Against for E-Invoice). Only "VD-Volume Discount" needs no original | 381, or 81 when out of scope or exempt |
+| Summary invoice | From Date and To Date | 380 |
+| Free trade zone | FZ Beneficiary ID on the Customer | 380 |
+| Export | Shipping address outside the UAE | 380 |
+| Foreign currency | Exchange rate on the invoice | 380 |
+| Self-billed | Supplier address, and the supplier's Bank Account with IBAN | 389, or 261 for the credit note |
+
+An invoice whose net total, VAT or grand total differs from its e-invoice is not sent.
 
 ## 5. Bulk submission
 

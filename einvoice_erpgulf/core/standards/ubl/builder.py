@@ -314,8 +314,8 @@ so the same function produces a PINT-OM invoice and a BIS 3.0 invoice.
 ``party_from_customer``); adapters may build them themselves when a
 provider needs something unusual.
 
-Coverage: header, parties, payment means and terms, document-level
-allowance (invoice discount), tax total with one subtotal per category and
+Coverage: header, parties, payment means and terms, invoice discount (in the
+line net amounts), tax total with one subtotal per category and
 rate, legal monetary total, lines with price and classified tax category.
 That is enough for EN 16931 and PINT "billing" and "self-billing"; country
 extensions (PINT-AE's BTAE fields, XRechnung's Leitweg-ID) are added by the
@@ -452,22 +452,44 @@ def line_tax(doc, item, profile):
 		category = frappe.db.get_value("Item Tax Template", item.item_tax_template, "custom_vat_category")
 	category = profile.tax_category_code(category or doc.get("custom_vat_category") or "S")
 
-	rate = 0.0
-	item_rates = item.get("item_tax_rate")
-	if item_rates:
-		try:
-			parsed = frappe.parse_json(item_rates) or {}
-			rate = float(next(iter(parsed.values()), 0) or 0)
-		except Exception:
-			rate = 0.0
-	if not rate:
+	try:
+		item_rates = frappe.parse_json(item.get("item_tax_rate") or "{}") or {}
+	except Exception:
+		item_rates = {}
+	rate = float(next(iter(item_rates.values()), 0) or 0)
+	# A 0% template stays 0%. Without a template, 0 only means that ERPNext
+	# copied the rate of an Actual tax row: read the tax rows.
+	if not rate and not item.get("item_tax_template"):
 		rate = sum(float(t.rate or 0) for t in doc.get("taxes", []) if t.charge_type in ("On Net Total", "On Previous Row Total", "On Previous Row Amount"))
+		rate = rate or _rate_of_actual_vat(doc, profile)
 	if category in ("Z", "E", "AE", "O", "G", "K"):
 		rate = 0.0
 	return category, rate
 
 
 # ---------------------------------------------------------------- payment helpers
+def _rate_of_actual_vat(doc, profile):
+	"""An integration may book VAT as an amount (charge type Actual), which has
+	no rate. The country's standard rate when the amount is exactly that share
+	of the net total, else 0."""
+	standard = getattr(profile, "standard_rate", None)
+	if not standard or any(row.get("item_tax_template") for row in doc.get("items") or []):
+		return 0.0
+	vat = sum(float(t.tax_amount or 0) for t in doc.get("taxes") or [] if t.charge_type == "Actual")
+	expected = float(doc.net_total or 0) * standard / 100.0
+	return standard if vat and abs(vat - expected) <= 0.02 else 0.0
+
+
+def _exemption_reason(doc, category, rows):
+	"""The reason on the Item Tax Template of a row in this category, else the invoice's."""
+	for row in rows:
+		if row.get("item_tax_template"):
+			reason = frappe.db.get_value("Item Tax Template", row.item_tax_template, "custom_vat_exemption_reason_code")
+			if reason and category == "E":
+				return reason
+	return doc.get("custom_vat_exemption_reason_code")
+
+
 def _company_iban(company):
 	"""IBAN of the company's (default) company bank account, for BR-61."""
 	row = frappe.db.get_value(
@@ -509,11 +531,12 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 	if doc.get("po_no"):
 		_add(root, "cbc", "BuyerReference", doc.po_no)
 
-	if is_credit and doc.get("return_against"):
+	original = doc.get("return_against") or doc.get("custom_return_against_for_einvoice")
+	if is_credit and original:
 		br = _add(root, "cac", "BillingReference")
 		idr = _add(br, "cac", "InvoiceDocumentReference")
-		_add(idr, "cbc", "ID", doc.return_against)
-		issue = frappe.db.get_value(doc.doctype, doc.return_against, "posting_date")
+		_add(idr, "cbc", "ID", original)
+		issue = frappe.db.get_value(doc.doctype, original, "posting_date")
 		if issue:
 			_add(idr, "cbc", "IssueDate", str(issue))
 
@@ -553,25 +576,8 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 		buckets[(category, rate)] = [taxable + net, tax + net * rate / 100.0]
 		lines.append((idx, item, category, rate, net))
 
-	# document-level discount
-	discount = float(doc.get("discount_amount") or 0) * sign
-	allowance_total = 0.0
-	if discount:
-		allowance_total = discount
-		# ERPNext applies the discount before tax when apply_discount_on is Net Total
-		ac = _add(root, "cac", "AllowanceCharge")
-		_add(ac, "cbc", "ChargeIndicator", "false")
-		_add(ac, "cbc", "AllowanceChargeReason", "Discount")
-		_add(ac, "cbc", "Amount", m(abs(discount)), currencyID=currency)
-		cat_code, cat_rate = next(iter(buckets)) if buckets else ("S", 0.0)
-		tc = _add(ac, "cac", "TaxCategory")
-		_add(tc, "cbc", "ID", cat_code)
-		_add(tc, "cbc", "Percent", profile.num(cat_rate))
-		ts = _add(tc, "cac", "TaxScheme")
-		_add(ts, "cbc", "ID", "VAT")
-		taxable, tax = buckets[(cat_code, cat_rate)]
-		buckets[(cat_code, cat_rate)] = [taxable - discount, tax - discount * cat_rate / 100.0]
-
+	# No document-level allowance: ERPNext spreads the invoice discount over the
+	# rows, so net_amount already has it.
 	tax_total_amount = sum(b[1] for b in buckets.values())
 	tt = _add(root, "cac", "TaxTotal")
 	_add(tt, "cbc", "TaxAmount", m(abs(tax_total_amount)), currencyID=currency)
@@ -582,7 +588,7 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 		tc = _add(st, "cac", "TaxCategory")
 		_add(tc, "cbc", "ID", category)
 		_add(tc, "cbc", "Percent", profile.num(rate))
-		reason = doc.get("custom_vat_exemption_reason_code")
+		reason = _exemption_reason(doc, category, [row[1] for row in lines if row[2] == category])
 		if category in ("E", "AE", "O", "G", "K") and reason:
 			code, text = profile.split_code(reason)
 			_add(tc, "cbc", "TaxExemptionReasonCode", code)
@@ -590,14 +596,12 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 		ts = _add(tc, "cac", "TaxScheme")
 		_add(ts, "cbc", "ID", "VAT")
 
-	tax_exclusive = line_total - allowance_total
+	tax_exclusive = line_total
 	tax_inclusive = tax_exclusive + tax_total_amount
 	lmt = _add(root, "cac", "LegalMonetaryTotal")
 	_add(lmt, "cbc", "LineExtensionAmount", m(abs(line_total)), currencyID=currency)
 	_add(lmt, "cbc", "TaxExclusiveAmount", m(abs(tax_exclusive)), currencyID=currency)
 	_add(lmt, "cbc", "TaxInclusiveAmount", m(abs(tax_inclusive)), currencyID=currency)
-	if allowance_total:
-		_add(lmt, "cbc", "AllowanceTotalAmount", m(abs(allowance_total)), currencyID=currency)
 	_add(lmt, "cbc", "PayableAmount", m(abs(tax_inclusive)), currencyID=currency)
 
 	qty_tag = "CreditedQuantity" if is_credit else "InvoicedQuantity"

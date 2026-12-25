@@ -29,7 +29,7 @@ TOLERANCE = 0.01
 # and rate, item type, HS and SAC codes). A line may hold no other field.
 LINE_FIELDS = frozenset((
 	"item_code", "item_name", "description", "qty", "uom", "rate", "amount", "net_rate", "net_amount",
-	"item_tax_template", "custom_item_type_codes", "custom_hs_code_", "custom_sac_code",
+	"item_tax_template", "barcode", "custom_item_type_codes", "custom_hs_code_", "custom_sac_code",
 ))
 
 # Row keys a copied Sales Invoice Item may carry. They are dropped: the

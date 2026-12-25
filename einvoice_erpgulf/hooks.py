@@ -142,6 +142,7 @@ doc_events = {
     },
     "Sales Invoice": {
         "before_insert": "einvoice_erpgulf.core.invoice_status.reset_on_insert",
+        "validate": "einvoice_erpgulf.countries.ae.vat_group.set_vat_category",
         "on_submit": "einvoice_erpgulf.core.submit_sales.generate_and_send_einvoice",
         "before_submit": [
             "einvoice_erpgulf.core.validation.validate_accredited_service_provider",

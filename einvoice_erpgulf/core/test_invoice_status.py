@@ -1,14 +1,21 @@
-"""Offline tests for core/invoice_status: unsaved invoices only.
+"""Offline tests for core/invoice_status: unsaved invoices and mocked reads only.
 
 Run on a site with tests off:
   bench --site <site> execute einvoice_erpgulf.core.test_invoice_status.run
 """
 
 import unittest
+from unittest.mock import patch
 
 import frappe
 
-from einvoice_erpgulf.core.invoice_status import STATUS_FIELDS, reset_on_amend, reset_on_insert
+from einvoice_erpgulf.core.invoice_status import (
+	STATUS_FIELDS,
+	can_send,
+	may_send,
+	reset_on_amend,
+	reset_on_insert,
+)
 
 SENT = {
 	"custom_document_id": "10c2807f-cf94-48c8-b24e-e42e73dfcac6",
@@ -52,6 +59,49 @@ class TestInvoiceStatus(unittest.TestCase):
 
 	def test_json_lines_are_not_copied(self):
 		self.assertEqual(frappe.get_meta("Sales Invoice").get_field("custom_einvoice_items").no_copy, 1)
+
+
+class TestSendOnce(unittest.TestCase):
+	"""The server applies the Send Invoice button's rule."""
+
+	def test_rule_matches_the_button(self):
+		self.assertTrue(can_send("Not Submitted", None))
+		self.assertTrue(can_send(None, None))
+		self.assertTrue(can_send("Success", "failed"))
+		self.assertTrue(can_send("Success", "Rejected"))
+		self.assertFalse(can_send("Success", "pending"))
+		self.assertFalse(can_send("Success", "delivered"))
+		self.assertFalse(can_send("Success", "Delivered"))  # an incoming Purchase Invoice
+
+	def test_status_is_read_under_a_row_lock(self):
+		doc = frappe._dict(doctype="Sales Invoice", name="SINV-T-1")
+		with patch.object(frappe.db, "get_value", return_value=("Not Submitted", None)) as get_value:
+			self.assertTrue(may_send(doc))
+		self.assertTrue(get_value.call_args.kwargs.get("for_update"))
+
+	def test_submit_skips_a_sent_invoice_quietly(self):
+		doc = frappe._dict(doctype="Purchase Invoice", name="PINV-T-1")
+		with patch.object(frappe.db, "get_value", return_value=("Success", "Delivered")):
+			self.assertFalse(may_send(doc, "on_submit"))
+
+	def test_button_on_an_accepted_invoice_is_refused(self):
+		doc = frappe._dict(doctype="Sales Invoice", name="SINV-T-2")
+		with patch.object(frappe.db, "get_value", return_value=("Success", "pending")):
+			with self.assertRaisesRegex(frappe.ValidationError, "already sent"):
+				may_send(doc)
+
+	def test_refused_send_never_calls_the_provider(self):
+		from einvoice_erpgulf.core import submit_sales
+
+		doc = frappe._dict(doctype="Sales Invoice", name="SINV-T-3", company="C")
+		with (
+			patch.object(submit_sales, "EInvoiceCompany", return_value=frappe._dict(enabled=True)),
+			patch.object(submit_sales, "get_active_provider_settings") as settings,
+			patch.object(frappe.db, "get_value", return_value=("Success", "delivered")),
+		):
+			with self.assertRaises(frappe.ValidationError):
+				submit_sales.generate_and_send_einvoice(doc)
+		settings.assert_not_called()
 
 
 def run():

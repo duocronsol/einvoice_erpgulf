@@ -5,3 +5,4 @@ einvoice_erpgulf.patches.v4_0.shorten_company_select_fields
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+einvoice_erpgulf.patches.v4_0.fill_standard_transaction_type

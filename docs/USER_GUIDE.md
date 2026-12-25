@@ -97,12 +97,14 @@ On each **Mode of Payment** used for POS or payment entries, fill *Payment Means
 | VAT Category | Always | S Standard rated · Z Zero rated · E Exempt · AE Reverse charge · O Not subject to VAT · N Margin scheme |
 | VAT Exemption Reason Code | VAT Category = E | DL8.46.1 – DL8.46.4 |
 | RCM Nature Code | VAT Category = AE | DL8.48.x codes |
-| Invoice Transaction Type Code | When the supply is special | Free trade zone, Deemed supply, Margin scheme, Summary, Continuous, Disclosed agent, E-commerce, Export |
+| Invoice Transaction Type Code | Always (mandatory for UAE companies with e-invoicing) | *Standard invoice* is the default. For a special supply, select the type: Free trade zone, Deemed supply, Margin scheme, Summary, Continuous, Disclosed agent, E-commerce, Export |
 | Frequency Billing Code List, Invoice Note | Periodic / summary invoices | DLY, WKY, MTH … or OTH + note |
 | Credit Note Reason Code | Credit notes (Is Return) | DL8.61.1.A Cancellation … VD Void |
 | Skip Validation for Credit Note | Credit notes without an original invoice in ERPNext | Lets ERPNext accept a return whose items were never invoiced here |
 
 Hover the small info icon next to each field for a one-line explanation; clicking it opens the field reference.
+
+**Sales inside the VAT group.** A sale between members of one UAE VAT group is out of scope of VAT. When the customer's *Tax ID* is the selling company's TRN, saving the invoice sets *VAT Category* to **O - Not subject to VAT**. Covoro then sends it as type 480, or 81 for a credit note. This applies only to companies where e-invoicing is enabled. The taxes on the invoice do not change: leave out the VAT rows on these invoices. If you move a saved draft to another customer, *VAT Category* goes back to S.
 
 **Discounts.** A discount on an item row (*Discount %* or *Discount Amount*) is applied to that row's rate by ERPNext and is sent to every ASP as the discounted line value; the FTA sees the net price, not a separate allowance. An invoice-level *Additional Discount* is sent as a document allowance by Suntech and Flick. With Marmin it is not transmitted yet, so the FTA copy would show the undiscounted total: until that is fixed, put discounts on the item rows when Marmin is the ASP, not in *Additional Discount*. Free-of-charge items (100% discount) go out as zero-rate lines.
 
