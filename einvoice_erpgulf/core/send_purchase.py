@@ -8,7 +8,7 @@ from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 from einvoice_erpgulf.core.registry import get_adapter
 from einvoice_erpgulf.core.attach import attach_document_xml as get_document_xml
 from einvoice_erpgulf.core.attach import attach_document_pdf as get_document_pdf
-from einvoice_erpgulf.core.validation import success_log
+from einvoice_erpgulf.core.validation import check_document, sent_on_submit, success_log
 from einvoice_erpgulf.core.permissions import load_invoice
 from einvoice_erpgulf.core.invoice_status import can_send, may_send
 
@@ -59,12 +59,14 @@ def generate_and_send_einvoice(doc, method=None):
         return  # e-invoicing is switched off for this company
     if not may_send(doc, method):
         return  # sent already, or it came in with its Document ID
+    if not sent_on_submit(doc):
+        if method == "on_submit":
+            return  # this provider sends purchase invoices only by the Send Invoice button
+        check_document(doc)
 
     try:
         settings = get_active_provider_settings(doc.company)
         adapter = get_adapter(settings)
-        if method == "on_submit" and not _sends_on_submit(adapter):
-            return  # this provider sends purchase invoices only by the Send Invoice button
 
         status_code, response_data = send_invoice_to_provider(doc)
         if isinstance(response_data, dict):
@@ -136,11 +138,6 @@ def generate_and_send_einvoice(doc, method=None):
             _("E-Invoice processing failed: {0}").format(str(e))
         )
 
-def _sends_on_submit(adapter):
-    """False for providers whose self-billed invoices go only by hand (button or bulk send)."""
-    return getattr(adapter, "AUTO_SEND_PURCHASE_ON_SUBMIT", True)
-
-
 @frappe.whitelist(methods=["POST"])
 def send_einvoice(invoice_name: str):
     """Send Invoice button. The user must be allowed to submit this invoice."""
@@ -174,8 +171,11 @@ def bulk_send_invoices(invoices: list | str):
 
             # Draft -> submit; the on_submit hook sends it
             if doc.docstatus == 0 and einvoice_enabled:
-                doc.submit()
-                if not _sends_on_submit(get_adapter(get_active_provider_settings(doc.company))):
+                if sent_on_submit(doc):
+                    doc.submit()
+                else:
+                    check_document(doc)
+                    doc.submit()
                     generate_and_send_einvoice(doc)
                 success.append(invoice)
 

@@ -59,6 +59,17 @@ Save, then use the **E-Invoicing** button group:
 - **Get Subscription** / **Webhook Logs** (Flick) — show the current subscription and recent deliveries as reported by the ASP.
 - Marmin and Suntech have no webhook API. Copy the *Webhook URL* that the settings row fills in after saving into the ASP's portal (Marmin: Developer Dashboard → Webhooks; Suntech: Settings → Webhooks, header name `X-TCA-Token`, no scheme) and paste the signing secret the portal shows into *Webhook Secret*. Pressing the webhook buttons for these ASPs shows a "not supported" message.
 
+**Covoro** uses *Auth Type* `oauth2_password` and has these fields of its own:
+
+| Field | Notes |
+| --- | --- |
+| TRN | The 15-digit TRN of the seller. Covoro ties the login to it, so each TRN needs its own row. |
+| Client ID / Client Secret, Username / Password | From Covoro, for that TRN. |
+| Send Attachments with Invoice | Off by default. On: the files attached to the invoice go to the buyer with the e-invoice (section 2.8). |
+| Last Received Invoices Check | The last complete check for supplier invoices (section 3.2). Filled by ERPNext. |
+
+Covoro has no webhooks. The webhook buttons do not apply to it.
+
 The site must be reachable from the internet on HTTPS for webhooks. If it isn't, statuses still update, but only through the 5-minute scheduler.
 
 ### 1.3 Customers and Suppliers
@@ -163,17 +174,40 @@ The invoice form shows the lines in a collapsible section **E-Invoice Lines** un
 
 The request format for the integration is in [JSON_LINES_API.md](JSON_LINES_API.md).
 
+### 2.8 Sending files with an invoice (Covoro)
+
+1. Tick *Send Attachments with Invoice* on E-Invoice Provider Settings.
+2. Attach the files to the draft invoice, then submit it.
+
+Covoro takes PDF, PNG, JPG, CSV, XLSX and XML files. Other files are not sent, and a message names them. Every file of these types is sent to the buyer, so do not attach internal papers. If Covoro refuses a file, the invoice is not sent. Its Submit Response shows the reason. Remove or correct the file, then press *Send Invoice*.
+
 ---
 
 ## 3. Purchase Invoices
 
-Purchase Invoices are **self-billed** documents: your company is the buyer, the supplier is the seller, and the FTA receives them from you. The fields, buttons and statuses mirror the Sales Invoice (section 2), with these differences:
+### 3.1 Self-billed invoices
+
+A Purchase Invoice is sent only for **self-billing**: your company, the buyer, issues the invoice for the supplier. The fields, buttons and statuses are the same as on the Sales Invoice (section 2), with these differences:
 
 - *Payment Means Codes* is on the invoice itself (header level).
-- A purchase return (debit note) is sent as a self-billed credit note (type 396).
-- Every Purchase Invoice for an enabled company is sent on submit. With Flick, *Submit To FTA* must be ticked on the invoice or the submission is refused with "Submit to FTA not Enabled"; Marmin and Suntech ignore the checkbox.
+- A purchase return is sent as a self-billed credit note.
+- **Covoro:** nothing is sent on submit. Press *E-Invoice > Send Invoice* on a self-billed invoice. ERPNext checks the supplier address and the transaction type only then, so a normal purchase invoice submits without them.
+- **Flick, Marmin and Suntech:** every Purchase Invoice of an enabled company is sent on submit. With Flick, *Submit To FTA* must be ticked on the invoice.
 
-### 3.1 Importing invoices your suppliers sent you
+### 3.2 Invoices your suppliers sent you: Covoro
+
+Every hour, ERPNext gets the new supplier invoices from Covoro and saves each one in **E-Invoice Incoming Invoice**, with the XML and the supplier's files. *Get Received Invoices* on that list gets them at once. ERPNext does not create a Purchase Invoice from them. It links each one to the submitted Purchase Invoice that has the same supplier TRN, supplier invoice number (*Supplier Invoice No*) and buyer TRN. It never changes the Purchase Invoice.
+
+| Match Status | Meaning | What to do |
+| --- | --- | --- |
+| Matched | Linked, and the totals agree within 0.01 | Nothing |
+| Amount Differs | Linked, but the totals are different | Compare the two invoices, then correct the Purchase Invoice or ask the supplier for a credit note |
+| To Match | No Purchase Invoice yet, or more than one. *Match Note* gives the reason. | Submit the Purchase Invoice, or press *Link Purchase Invoice*. ERPNext tries again every hour for 60 days. |
+| Self-billed | A self-billed document that you sent | Nothing |
+
+A supplier credit note is matched to a purchase return. GOLD puts its own number on a return, so *Match Note* names the return with the same total. Check it, then press *Link Purchase Invoice*.
+
+### 3.3 Invoices your suppliers sent you: other providers
 
 When a supplier's ASP delivers an invoice to your Peppol ID, your ASP pushes it to ERPNext by webhook and it appears in **E-Invoice Incoming Invoice** with status *Not Submitted* and the original JSON attached.
 
@@ -199,7 +233,7 @@ To turn them into Purchase Invoices: open **Purchase Invoice → New**, *Get Ite
 | --- | --- |
 | E-Invoice Success Log | One row per accepted submission: document ID, invoice, statuses, raw response |
 | E-Invoice Webhook Log | One row per webhook delivery: event, document ID, status, raw body |
-| E-Invoice Incoming Invoice | Supplier invoices received through the FTA channel, with the original JSON and import status |
+| E-Invoice Incoming Invoice | Supplier invoices received through the provider, with the original file and the match or import status |
 | Error Log (Frappe) | Every failed call, with the full traceback. Titles start with *E-Invoice …* or the ASP name |
 
 For support, send the invoice name, its *Submit Response* or *Document Status Response*, and the matching Error Log entry.
@@ -219,6 +253,8 @@ For support, send the invoice name, its *Submit Response* or *Document Status Re
 | Customer/Supplier … has no PEPPOL ID | Marmin requires a Peppol ID on every party | Fill Peppol ID on the Customer/Supplier |
 | E-Invoice processing failed: … | The ASP call raised an error after the invoice was submitted | Read the message; fix the data; use *Send Invoice* to resend |
 | … is not supported by {provider} | The button you pressed is not offered by this ASP (e.g. PDF download) | Nothing to fix; use the ASP portal for that document |
+| Covoro does not accept Payment Means Code … | The code is not in Covoro's list (31, 42, 48 and 58 are refused) | Set 1, 10, 20, 21, 30, 49, 54, 55 or 68 on the Mode of Payment |
+| These files were not sent with the e-invoice … | The file type is not one Covoro takes | Save the file as PDF. The invoice itself was sent. |
 | Failed to fetch document XML/PDF: XML not generated for document … | Documents are produced after reporting; not ready yet | Wait for the scheduler or try again later |
 
 If a status seems stuck at *pending* for more than an hour: open the invoice and press *Get Document Status*. If the dialog shows an error, check Error Log and the ASP portal, and confirm that the webhook URL is reachable from the internet (test from a phone on mobile data, not from the office network).

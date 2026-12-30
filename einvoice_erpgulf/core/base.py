@@ -14,6 +14,9 @@ class BaseAdapter:
     # Documents get_document_xml / get_document_pdf return for a sent invoice.
     # The invoice forms show a "Get Document" button only for these.
     DOCUMENT_DOWNLOADS = ("XML", "PDF")
+    # True: a received invoice is linked to the Purchase Invoice that is
+    # already here (core/incoming_match.py). False: it is imported as a draft.
+    MATCHES_RECEIVED_INVOICES = False
 
     def __init__(self, settings, profile=None):
         """settings: the active E-Invoice Provider Settings doc for one
