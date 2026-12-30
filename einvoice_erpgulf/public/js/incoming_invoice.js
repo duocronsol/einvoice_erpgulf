@@ -30,7 +30,7 @@ function link_purchase_invoice(frm) {
             description: __("{0} {1}, total {2}", [
                 frm.doc.document_type,
                 frm.doc.supplier_invoice_no,
-                format_currency(frm.doc.grand_total, frm.doc.currency),
+                frappe.format(frm.doc.grand_total, frm.fields_dict.grand_total.df, { only_value: true }, frm.doc),
             ]),
             get_query: () => ({ filters }),
             reqd: 1,

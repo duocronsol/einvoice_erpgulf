@@ -44,6 +44,7 @@ The e-invoice buttons and the status ribbon show only on invoices of companies w
 | --- | --- |
 | Company, Provider | Provider must be exactly the name chosen on Company. |
 | Enabled | Tick. Submissions use the enabled row for the company. |
+| E-Invoicing Start Date | The go-live date. The *Not Submitted* counter on the workspace leaves out older invoices. Empty: it counts all invoices. |
 | Auth Type | As your ASP's onboarding notes say (`oauth2` for the three current ASPs). |
 | Client ID / Client Secret | From the ASP's portal. Copy without trailing spaces; a trailing space produces a 401 with an empty body. |
 | Participant ID | Your Peppol ID as registered with the ASP (`0235:` + 10-digit TIN, or the TIN alone). |
