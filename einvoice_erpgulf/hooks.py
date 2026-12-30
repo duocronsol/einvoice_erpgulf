@@ -123,6 +123,7 @@ doctype_js = {
         "public/js/badges_purchase.js",
     ],
     "E-Invoice Provider Settings": "public/js/e_invoice_provider_settings.js",
+    "E-Invoice Incoming Invoice": "public/js/incoming_invoice.js",
     "Supplier": "public/js/marmin_party.js",
 }
 # Companies whose invoices are e-invoiced (own setup or the parent's), so the
@@ -132,6 +133,7 @@ extend_bootinfo = ["einvoice_erpgulf.core.einvoice_company.extend_bootinfo"]
 doctype_list_js = {
     "Sales Invoice": "public/js/bulk_submit.js",
     "Purchase Invoice": "public/js/bulk_submit_pur.js",
+    "E-Invoice Incoming Invoice": "public/js/incoming_invoice_list.js",
 }
 
 
@@ -157,8 +159,11 @@ doc_events = {
         "on_submit": "einvoice_erpgulf.core.send_purchase.generate_and_send_einvoice",
         "before_submit": "einvoice_erpgulf.core.validation.validate_accredited_service_provider",
         "before_cancel": "einvoice_erpgulf.core.validation.block_cancel_if_reported",
+        "on_cancel": "einvoice_erpgulf.core.incoming_match.release_on_cancel",
     },
 }
+# A received invoice links to its Purchase Invoice; that must not stop a delete.
+ignore_links_on_delete = ["E-Invoice Incoming Invoice"]
 
 
 # =====================================================================

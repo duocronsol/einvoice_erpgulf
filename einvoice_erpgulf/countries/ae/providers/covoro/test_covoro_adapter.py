@@ -174,6 +174,17 @@ class TestCovoroXml(UnitTestCase):
 		)
 		self.assertIsNotNone(build(invoice([row(1)]), fixed).find("cac:PaymentMeans", NS))
 
+	def test_payment_codes_covoro_refuses(self):
+		for code, ok in (("10", True), ("21", True), ("68", True), ("48", False), ("58", False)):
+			payment = f"<cac:PaymentMeans><cbc:PaymentMeansCode>{code}</cbc:PaymentMeansCode></cac:PaymentMeans>"
+			xml = pint_xml(lines=(("S", 5),)).replace(b"<cac:TaxTotal>", payment.encode() + b"<cac:TaxTotal>", 1)
+			if ok:
+				self.assertIsNotNone(build(invoice([row(1)]), xml).find("cac:PaymentMeans", NS))
+				continue
+			with self.assertRaisesRegex(frappe.ValidationError, f"Payment Means Code {code}"):
+				build(invoice([row(1)]), xml)
+			frappe.clear_messages()
+
 	def test_iban_scheme(self):
 		for account, scheme in (("AE070331234567890123456", "IBAN"), ("0331234567", None)):
 			payment = (

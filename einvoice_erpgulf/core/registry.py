@@ -106,18 +106,29 @@ def get_ui_labels(company: str):
 	"""Labels the forms need (authority short name, provider wording), and the
 	documents the company's provider can return."""
 	try:
-		return {**get_profile(company).ui_labels(), "documents": document_downloads(company)}
+		adapter = adapter_class(company)
+		return {
+			**get_profile(company).ui_labels(),
+			"documents": document_downloads(company),
+			"matches_received": bool(adapter and getattr(adapter, "MATCHES_RECEIVED_INVOICES", False)),
+		}
 	except Exception:
 		return {}
 
 
-def document_downloads(company):
-	"""DOCUMENT_DOWNLOADS of the adapter the company's invoices use; [] without a provider."""
+def adapter_class(company):
+	"""The adapter class the company's invoices use; None without a provider."""
 	from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
 
 	provider = EInvoiceCompany(company).provider
 	path = _providers().get(get_profile(company).country_code, {}).get(provider) if provider else None
-	return list(frappe.get_attr(path).DOCUMENT_DOWNLOADS) if path else []
+	return frappe.get_attr(path) if path else None
+
+
+def document_downloads(company):
+	"""DOCUMENT_DOWNLOADS of the company's adapter; [] without a provider."""
+	adapter = adapter_class(company)
+	return list(adapter.DOCUMENT_DOWNLOADS) if adapter else []
 
 
 # ---------------------------------------------------------------- providers

@@ -66,7 +66,8 @@ def get_fta_incoming_invoices():
     frappe.has_permission("Purchase Invoice", "create", throw=True)
     fta_invoices = frappe.db.get_all(
         'E-Invoice Incoming Invoice',
-        filters={'status': 'Not Submitted'},
+        # a provider that matches received invoices never imports them
+        filters={'status': 'Not Submitted', 'match_status': ['is', 'not set']},
         fields=['name', 'document_id', 'incoming_invoice_file']
     )
     return fta_invoices
@@ -82,6 +83,9 @@ def create_purchase_invoice_from_fta(docname: str):
     try:
         # 1. Get the E-Invoice Incoming Invoice doc
         uae_doc = frappe.get_doc("E-Invoice Incoming Invoice", docname)
+
+        if uae_doc.match_status:
+            frappe.throw(_("{0} is matched to a Purchase Invoice that is already in ERPNext. It does not create a new one.").format(docname))
 
         if not uae_doc.incoming_invoice_file:
             frappe.throw(_("No invoice file attached to this record"))

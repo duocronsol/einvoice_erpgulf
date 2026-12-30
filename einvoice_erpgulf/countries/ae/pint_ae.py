@@ -45,21 +45,22 @@ def parse_received_ubl(xml):
 	incoming-invoice dict. document_id is the invoice number; the caller
 	replaces it with its provider's document id."""
 	root = parse_xml(xml.encode("utf-8"))
-
-	party = root.find("cac:AccountingSupplierParty/cac:Party", NS)
-	supplier_name = vat_number = None
-	if party is not None:
-		supplier_name = _text(party, "cac:PartyLegalEntity/cbc:RegistrationName") or _text(
-			party, "cac:PartyName/cbc:Name"
-		)
-		vat_number = _text(party, "cac:PartyTaxScheme/cbc:CompanyID")
+	seller = _received_party(root, "AccountingSupplierParty")
+	buyer = _received_party(root, "AccountingCustomerParty")
+	currency = _text(root, "cbc:DocumentCurrencyCode") or "AED"
 
 	return {
-		"supplier_name": supplier_name,
-		"vat_number": vat_number,
+		"supplier_name": seller.name,
+		"vat_number": seller.trn,
+		"buyer_name": buyer.name,
+		"buyer_vat_number": buyer.trn,
+		"type_code": _text(root, "cbc:InvoiceTypeCode") or _text(root, "cbc:CreditNoteTypeCode"),
+		"original_invoice": _text(root, "cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID"),
 		"posting_date": _text(root, "cbc:IssueDate"),
 		"due_date": _text(root, "cbc:DueDate") or _text(root, "cac:PaymentMeans/cbc:PaymentDueDate"),
-		"currency": _text(root, "cbc:DocumentCurrencyCode") or "AED",
+		"currency": currency,
+		"tax_amount": _received_tax(root, currency),
+		"grand_total": float(_text(root, "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount") or 0),
 		"document_id": _text(root, "cbc:ID"),
 		"conversion_rate": None,
 		"payment_means_code": _text(root, "cac:PaymentMeans/cbc:PaymentMeansCode"),
@@ -283,6 +284,24 @@ def _delivery_address(doc):
 
 
 # ---------------------------------------------------------------- read steps
+def _received_party(root, role):
+	party = root.find(f"cac:{role}/cac:Party", NS)
+	if party is None:
+		return frappe._dict()
+	return frappe._dict(
+		name=_text(party, "cac:PartyLegalEntity/cbc:RegistrationName") or _text(party, "cac:PartyName/cbc:Name"),
+		trn=_text(party, "cac:PartyTaxScheme/cbc:CompanyID"),
+	)
+
+
+def _received_tax(root, currency):
+	"""Total VAT in the invoice currency. A foreign currency invoice also has the total in AED."""
+	for amount in root.findall("cac:TaxTotal/cbc:TaxAmount", NS):
+		if amount.get("currencyID") in (None, currency):
+			return float(amount.text or 0)
+	return 0.0
+
+
 def _received_line(line):
 	qty_node = line.find("cbc:InvoicedQuantity", NS)
 	if qty_node is None:

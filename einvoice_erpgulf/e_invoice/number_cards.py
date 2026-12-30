@@ -9,6 +9,15 @@ def _count_field():
     return "count(name) as count"
 
 
+def _start_date():
+    """Earliest E-Invoicing Start Date. Older invoices were never meant to be sent, and
+    the list behind the card must not offer them to the bulk send."""
+    dates = frappe.get_all(
+        "E-Invoice Provider Settings", filters={"enabled": 1, "start_date": ["is", "set"]}, pluck="start_date"
+    )
+    return min(dates, default=None)
+
+
 @frappe.whitelist()
 def get_not_submitted_sales_invoices(filters: str | dict | None = None):
     """Count submitted Sales Invoices not yet sent for e-invoicing.
@@ -16,6 +25,7 @@ def get_not_submitted_sales_invoices(filters: str | dict | None = None):
     custom_einvoice_status defaults to "Not Submitted" on every invoice, so a plain
     count would include every company on the site. Count only companies that have
     e-invoicing enabled (own setup or the parent's), the same check submission uses.
+    Invoices before the E-Invoicing Start Date are left out.
     """
     companies = EInvoiceCompany.enabled_names()
     route_filters = {
@@ -23,6 +33,9 @@ def get_not_submitted_sales_invoices(filters: str | dict | None = None):
         "custom_einvoice_status": "Not Submitted",
         "company": ["in", companies],
     }
+    start = _start_date()
+    if start:
+        route_filters["posting_date"] = [">=", str(start)]
 
     value = 0
     if companies:

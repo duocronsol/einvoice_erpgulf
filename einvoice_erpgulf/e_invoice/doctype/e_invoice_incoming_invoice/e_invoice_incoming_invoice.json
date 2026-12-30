@@ -7,6 +7,26 @@
  "engine": "InnoDB",
  "field_order": [
   "title",
+  "match_status",
+  "purchase_invoice",
+  "match_note",
+  "column_break_match",
+  "company",
+  "buyer_trn",
+  "invoice_section",
+  "supplier_name",
+  "supplier",
+  "supplier_trn",
+  "column_break_invoice",
+  "document_type",
+  "supplier_invoice_no",
+  "invoice_date",
+  "original_invoice_no",
+  "column_break_amounts",
+  "currency",
+  "tax_amount",
+  "grand_total",
+  "source_section",
   "document_id",
   "incoming_invoice_file",
   "status",
@@ -14,39 +34,180 @@
  ],
  "fields": [
   {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "match_status",
+   "fieldtype": "Select",
+   "label": "Match Status",
+   "read_only": 1,
+   "options": "\nTo Match\nMatched\nAmount Differs\nSelf-billed",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Purchase Invoice",
+   "read_only": 1,
+   "options": "Purchase Invoice",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "match_note",
+   "fieldtype": "Small Text",
+   "label": "Match Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_match",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "read_only": 1,
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "buyer_trn",
+   "fieldtype": "Data",
+   "label": "Buyer TRN",
+   "read_only": 1,
+   "length": 64
+  },
+  {
+   "fieldname": "invoice_section",
+   "fieldtype": "Section Break",
+   "label": "Invoice"
+  },
+  {
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "label": "Supplier Name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "read_only": 1,
+   "options": "Supplier",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "supplier_trn",
+   "fieldtype": "Data",
+   "label": "Supplier TRN",
+   "read_only": 1,
+   "length": 64
+  },
+  {
+   "fieldname": "column_break_invoice",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Data",
+   "label": "Document Type",
+   "read_only": 1,
+   "length": 64,
+   "description": "From the received e-invoice: Invoice, Credit Note, or a self-billed document."
+  },
+  {
+   "fieldname": "supplier_invoice_no",
+   "fieldtype": "Data",
+   "label": "Supplier Invoice No",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "invoice_date",
+   "fieldtype": "Date",
+   "label": "Invoice Date",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "original_invoice_no",
+   "fieldtype": "Data",
+   "label": "Original Invoice No",
+   "read_only": 1,
+   "depends_on": "original_invoice_no"
+  },
+  {
+   "fieldname": "column_break_amounts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "read_only": 1,
+   "options": "Currency"
+  },
+  {
+   "fieldname": "tax_amount",
+   "fieldtype": "Currency",
+   "label": "VAT Amount",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "grand_total",
+   "fieldtype": "Currency",
+   "label": "Grand Total",
+   "read_only": 1,
+   "options": "currency",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Received File"
+  },
+  {
    "fieldname": "document_id",
    "fieldtype": "Data",
-   "label": "Document ID"
+   "label": "Document ID",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "incoming_invoice_file",
    "fieldtype": "Attach",
-   "label": "Incoming Invoice File"
+   "label": "Incoming Invoice File",
+   "read_only": 1
   },
   {
    "default": "Not Submitted",
    "fieldname": "status",
    "fieldtype": "Data",
    "label": "Status",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:!doc.match_status"
   },
   {
    "fieldname": "submit_response",
    "fieldtype": "Small Text",
-   "label": "Submit Response"
-  },
-  {
-   "fieldname": "title",
-   "fieldtype": "Data",
-   "label": "Title",
-   "read_only": 1,
-   "unique": 1
+   "label": "Provider Response",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-30 08:59:54.394191",
+ "modified": "2026-12-30 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "E-Invoice",
  "name": "E-Invoice Incoming Invoice",
@@ -64,11 +225,30 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1
   }
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "search_fields": "supplier_invoice_no,supplier_name"
 }

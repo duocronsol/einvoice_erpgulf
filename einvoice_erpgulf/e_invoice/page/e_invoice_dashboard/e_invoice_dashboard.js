@@ -9,6 +9,7 @@ frappe.pages['e-invoice-dashboard'].on_page_load = function (wrapper) {
 	const body = $(page.body);
 
 	// ✅ SECTIONS
+	body.append(`<p class="text-muted" style="margin:15px 0 0 15px;">${__("Counts: invoices of the last {0} days", [COUNT_DAYS])}</p>`);
 	body.append(`<div id="dashboard-cards"></div>`);
 	body.append(`<div id="reporting-chart" style="margin-top:40px;"></div>`);
 	body.append(`<div id="sales-invoice-list" style="margin-top:40px;"></div>`);
@@ -26,10 +27,14 @@ frappe.pages['e-invoice-dashboard'].on_page_load = function (wrapper) {
 // ======================
 // ✅ COMMON COUNT
 // ======================
+const REPORTED = ["in", ["reported", "delivered"]]; // delivered = reported, and the buyer has it too
+const COUNT_DAYS = 30; // a count without a date reads the whole invoice table
+
 function get_count(doctype, filters) {
+	const from_date = frappe.datetime.add_days(frappe.datetime.get_today(), -COUNT_DAYS);
 	return frappe.call({
 		method: "frappe.client.get_count",
-		args: { doctype, filters }
+		args: { doctype, filters: { posting_date: [">=", from_date], ...filters } }
 	}).then(r => r.message || 0);
 }
 
@@ -46,7 +51,7 @@ function render_cards() {
 	const doctypes = ["Sales Invoice", "Purchase Invoice"];
 
 	const sections = [
-		{ title: "Reported", field: "custom_reporting_status", value: "reported", color: "#28a745" },
+		{ title: "Reported", field: "custom_reporting_status", value: REPORTED, color: "#28a745" },
 		{ title: "Success From ASP", field: "custom_einvoice_status", value: "Success", color: "#17a2b8" },
 		{ title: "Failed", field: "custom_reporting_status", value: "failed", color: "#dc3545" },
 		{ title: "Not Submitted", field: "custom_einvoice_status", value: "Not Submitted", color: "#ffc107" },
@@ -146,9 +151,9 @@ function render_cards() {
 function render_reporting_chart() {
 
 	Promise.all([
-		get_count("Sales Invoice", { custom_reporting_status: "reported" }),
+		get_count("Sales Invoice", { custom_reporting_status: REPORTED }),
 		get_count("Sales Invoice", { custom_reporting_status: "failed" }),
-		get_count("Purchase Invoice", { custom_reporting_status: "reported" }),
+		get_count("Purchase Invoice", { custom_reporting_status: REPORTED }),
 		get_count("Purchase Invoice", { custom_reporting_status: "failed" })
 	]).then(([s_reported, s_failed, p_reported, p_failed]) => {
 

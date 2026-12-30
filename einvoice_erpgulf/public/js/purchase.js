@@ -212,11 +212,42 @@ frappe.ui.form.on('Purchase Invoice', {
         if (!einvoice_applies(frm)) {
             return;
         }
-        frm.add_custom_button(__('Get Incoming Invoices'), function () {
-            get_fta_incoming_invoices(frm);
-        }, __('Get Items From'));
+        einvoice_ui_labels(frm.doc.company).then((labels) => {
+            if (labels.matches_received) {
+                show_received_invoice(frm);  // linked, never imported
+                return;
+            }
+            frm.add_custom_button(__('Get Incoming Invoices'), function () {
+                get_fta_incoming_invoices(frm);
+            }, __('Get Items From'));
+        });
     }
 });
+
+// The line at the top of a submitted invoice when the supplier's e-invoice has come in.
+function show_received_invoice(frm) {
+    if (frm.doc.docstatus !== 1) {
+        return;
+    }
+    const name = frm.doc.name;
+    frappe.call({
+        method: 'einvoice_erpgulf.core.incoming_match.get_received',
+        args: { purchase_invoice: name },
+        callback: function (r) {
+            if (!r.message || frm.doc.name !== name) {
+                return;
+            }
+            const received = r.message;
+            const color = received.match_status === 'Amount Differs' ? 'orange' : 'green';
+            const link = frappe.utils.get_form_link('E-Invoice Incoming Invoice', received.name, true, __('Open'));
+            const parts = [__('Supplier e-invoice: {0}', [__(received.match_status)]), received.match_note];
+            frm.dashboard.set_headline(
+                `<span class="indicator ${color}">` +
+                parts.filter(Boolean).map(frappe.utils.escape_html).join('. ') + `</span> ${link}`
+            );
+        }
+    });
+}
 
 function get_fta_incoming_invoices(frm) {
     frappe.call({
@@ -458,13 +489,18 @@ frappe.ui.form.on('Purchase Invoice', {
             return;
         }
         if (frm.doc.docstatus !== 2) {
-            frm.add_custom_button(__('Match & Approve'), function () {
-                match_and_approve_fta(frm);
-            });
+            einvoice_ui_labels(frm.doc.company).then((labels) => {
+                if (labels.matches_received) {
+                    return;
+                }
+                frm.add_custom_button(__('Match & Approve'), function () {
+                    match_and_approve_fta(frm);
+                });
 
-            if (frm.doc.custom_document_id) {
-                check_fta_match_status(frm);
-            }
+                if (frm.doc.custom_document_id) {
+                    check_fta_match_status(frm);
+                }
+            });
         }
     }
 });

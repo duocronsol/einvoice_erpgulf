@@ -12,7 +12,9 @@ AR (outbound): POST /uae/einvoice/v2/document/submit with the PINT-AE XML
   (core/status_sync.py) reads the result from /uae/einvoice/v1/document/<uuid>.
 
 AP (incoming): GET /uae/einvoice/v1/document/received (list) and
-  /received/<uuid> (UBL XML). Hourly, and by pull_incoming_invoices.
+  /received/<uuid> (UBL XML). Hourly, and by pull_incoming_invoices (received.py).
+
+Attachments: POST /uae/einvoice/v1/attachment, then named in the submit (attachments.py).
 
 No webhooks, no PDF and no signed XML download. "Get Document > XML" attaches
 the XML we sent, from the payload file saved at submit.
@@ -20,19 +22,21 @@ the XML we sent, from the payload file saved at submit.
 
 import base64
 import json
-from datetime import UTC, datetime, timedelta
 
 import frappe
 import requests
 from frappe import _
 from frappe.utils import now_datetime
-from frappe.utils.file_manager import save_file
 from lxml import etree
 
 from einvoice_erpgulf.core.base import BaseAdapter
+from einvoice_erpgulf.core.incoming_match import match_open
 from einvoice_erpgulf.countries.ae import pint_ae
 from einvoice_erpgulf.countries.ae.profile import tin_from_trn
+from einvoice_erpgulf.countries.ae.providers.covoro.attachments import InvoiceAttachments, add_details
 from einvoice_erpgulf.countries.ae.providers.covoro.covoro_xml import build_covoro_xml
+from einvoice_erpgulf.countries.ae.providers.covoro.received import ReceivedInvoices, utc_window
+from einvoice_erpgulf.countries.ae.providers.covoro.responses import error_of, json_body
 
 PROVIDER = "Covoro AI – FZCO"
 TIMEOUT = 60
@@ -70,6 +74,7 @@ class CovoroAdapter(BaseAdapter):
 	DOCUMENT_DOWNLOADS = ("XML",)  # the XML we sent; no PDF
 	ATTACH_DOCUMENTS_IN_SYNC = False
 	AUTO_SEND_PURCHASE_ON_SUBMIT = False  # self-billed invoices go by the "Send Invoice" button
+	MATCHES_RECEIVED_INVOICES = True  # a received invoice is linked to its Purchase Invoice, never imported
 	# "reported" keeps polling until the buyer also has it
 	FINAL_REPORTING_STATUSES = ("delivered", "failed", "rejected")
 
@@ -99,7 +104,7 @@ class CovoroAdapter(BaseAdapter):
 			},
 			timeout=TIMEOUT,
 		)
-		body = _json(r)
+		body = json_body(r)
 		token = body.get("access_token")
 		if not r.ok or not token:
 			code = body.get("error_code")
@@ -121,7 +126,7 @@ class CovoroAdapter(BaseAdapter):
 		url = self.get_base_url() + path
 		extra = {"Action": action, **(kwargs.pop("headers", None) or {})}
 		r = requests.request(method, url, headers=self.get_auth_headers(extra), timeout=TIMEOUT, **kwargs)
-		if r.status_code == 401 and _error(_json(r))[0] == "ECS-401":
+		if r.status_code == 401 and error_of(json_body(r))[0] == "ECS-401":
 			frappe.cache().delete_value(self._cache_key())  # token expired early: once more
 			r = requests.request(method, url, headers=self.get_auth_headers(extra), timeout=TIMEOUT, **kwargs)
 		return r
@@ -145,11 +150,18 @@ class CovoroAdapter(BaseAdapter):
 
 	def submit_invoice(self, doctype, doc, json_data=None):
 		xml = self.build_payload(doc)
+		headers = {"Content-Type": "application/xml"}
+		attachments = InvoiceAttachments(self, doc)
+		uploaded, refused = attachments.upload()
+		if refused:
+			return refused  # not sent: the invoice shows Covoro's reason, and Send Invoice tries again
+		if uploaded:
+			xml = add_details(xml, uploaded)
+			headers["X-Has-Attachment"] = "true"
 		self.save_outgoing_payload(doc, {"content_type": "application/xml", "ubl_xml": xml.decode("utf-8")})
-		r = self._request(
-			"POST", SUBMIT_PATH, "EINV_SUBMIT", data=xml, headers={"Content-Type": "application/xml"}
-		)
-		return r.status_code, _json(r) or r.text[:2000]
+		r = self._request("POST", SUBMIT_PATH, "EINV_SUBMIT", data=xml, headers=headers)
+		attachments.tell_skipped()
+		return r.status_code, json_body(r) or r.text[:2000]
 
 	def parse_submit_response(self, status_code, response_data):
 		"""SUCCESS -> uuid, pending. ERROR keeps Covoro's code, message and field list in the body."""
@@ -159,7 +171,7 @@ class CovoroAdapter(BaseAdapter):
 		return {
 			"document_id": data.get("uuid"),
 			"reporting_status": "pending" if ok else "failed",
-			"exchange_status": data.get("message") if ok else _error(body)[0],
+			"exchange_status": data.get("message") if ok else error_of(body)[0],
 			"success": ok,
 		}
 
@@ -169,7 +181,7 @@ class CovoroAdapter(BaseAdapter):
 		if not uuid or uuid == NOT_SENT:
 			return {"http_status": None, "reporting_status": None, "response": {"message": _("Not sent to Covoro yet.")}}
 		r = self._request("GET", DOCUMENT_PATH + uuid, "EINV_GET")
-		body = _json(r) or {"raw": r.text[:2000]}
+		body = json_body(r) or {"raw": r.text[:2000]}
 		return {
 			"http_status": r.status_code,
 			"reporting_status": self.get_status_from_document_status(body),
@@ -203,34 +215,31 @@ class CovoroAdapter(BaseAdapter):
 		return payload["ubl_xml"]
 
 	# ---------------------------------------------------------- incoming
-	def fetch_incoming(self, hours=24):
-		"""(list row, UBL XML) for every invoice received in the last `hours`."""
-		to_date = datetime.now(UTC)
-		params = {
-			"fromDate": _utc(to_date - timedelta(hours=int(hours))),
-			"toDate": _utc(to_date),
-			"pageSize": PAGE_SIZE,
-		}
-		page, out = 1, []
+	def received_rows(self, hours):
+		"""Covoro's list rows for every invoice received in the last `hours`."""
+		from_date, to_date = utc_window(hours)
+		params = {"fromDate": from_date, "toDate": to_date, "pageSize": PAGE_SIZE}
+		page, rows = 1, []
 		while True:
 			r = self._request("GET", RECEIVED_PATH, "EINV_GET", params={**params, "pageNum": page})
 			if not r.ok:
 				frappe.throw(_("Covoro received list failed ({0}): {1}").format(r.status_code, r.text[:300]))
-			data = _json(r).get("data") or {}
-			for row in data.get("invoices") or []:
-				out.append((row, self.received_xml(row["uuid"])))
+			data = json_body(r).get("data") or {}
+			rows += data.get("invoices") or []
 			if page >= int(data.get("totalPages") or 1):
-				return out
+				return rows
 			page += 1
 
 	def received_xml(self, uuid):
-		"""The received document's UBL, unwrapped from Covoro's <Response><Document>."""
+		"""The received document's UBL. Covoro puts it straight inside <Response><Data>
+		(its document says <Document>), so take the element that holds the supplier."""
 		r = self._request("GET", f"{RECEIVED_PATH}/{uuid}", "EINV_GET", headers={"Accept": "application/xml"})
 		if not r.ok:
 			frappe.throw(_("Covoro received invoice {0} failed ({1}): {2}").format(uuid, r.status_code, r.text[:300]))
-		root = pint_ae.parse_xml(r.content)
-		found = root.xpath("//*[local-name()='Document' or local-name()='Invoice']")
-		return etree.tostring(found[0] if found else root, encoding="unicode")
+		found = pint_ae.parse_xml(r.content).xpath("//*[*[local-name()='AccountingSupplierParty']]")
+		if not found:
+			frappe.throw(_("Covoro received invoice {0} has no supplier: {1}").format(uuid, r.text[:300]))
+		return etree.tostring(found[0], encoding="unicode")
 
 	def parse_incoming_invoice(self, invoice_json):
 		xml = (invoice_json or {}).get("ubl_xml") if isinstance(invoice_json, dict) else None
@@ -253,74 +262,41 @@ class CovoroAdapter(BaseAdapter):
 		return value
 
 
-# ============================================================== incoming storage
-def _store_incoming(row, xml, settings_name):
-	"""One E-Invoice Incoming Invoice per Covoro uuid. Returns its name, or None if known."""
-	uuid = row["uuid"]
-	if frappe.db.exists("E-Invoice Incoming Invoice", {"document_id": uuid}):
-		return None
-	incoming = frappe.get_doc({
-		"doctype": "E-Invoice Incoming Invoice",
-		"document_id": uuid,
-		"status": "Not Submitted",
-		"submit_response": frappe.as_json({"source": "pull", "settings": settings_name, **row})[:1000],
-	}).insert(ignore_permissions=True)
-	file_doc = save_file(
-		fname=f"covoro-incoming-{uuid}.json",
-		content=frappe.as_json({"covoro_uuid": uuid, "ubl_xml": xml}, indent=2),
-		dt="E-Invoice Incoming Invoice",
-		dn=incoming.name,
-		is_private=1,
-	)
-	incoming.db_set("incoming_invoice_file", file_doc.file_url)
-	return incoming.name
-
-
+# ============================================================== received invoices
 def _covoro_rows():
 	return frappe.get_all("E-Invoice Provider Settings", filters={"provider": PROVIDER, "enabled": 1}, pluck="name")
 
 
-def _pull(settings_name, hours):
+def pull_received(settings_name, hours=None):
 	adapter = CovoroAdapter(frappe.get_doc("E-Invoice Provider Settings", settings_name))
-	return [new for row, xml in adapter.fetch_incoming(hours) if (new := _store_incoming(row, xml, settings_name))]
+	return ReceivedInvoices(adapter).pull(hours)
 
 
 @frappe.whitelist(methods=["POST"])
-def pull_incoming_invoices(provider_settings: str | None = None, hours: int = 24):
-	"""Manual pull of received invoices for one Covoro row (or every row)."""
-	frappe.has_permission("Purchase Invoice", "create", throw=True)
+def pull_incoming_invoices(provider_settings: str | None = None, hours: int | None = None):
+	"""Get Received Invoices button: one Covoro row, or every row."""
+	frappe.has_permission("E-Invoice Incoming Invoice", "read", throw=True)
+	frappe.has_permission("Purchase Invoice", "write", throw=True)
 	created = []
 	for name in [provider_settings] if provider_settings else _covoro_rows():
-		created += _pull(name, int(hours))
-	frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		created += pull_received(name, hours)
+	match_open()
 	return {"created": created, "count": len(created)}
 
 
 def pull_incoming_scheduled():
-	"""Hourly (hooks.py): the last 2 hours, so a missed run overlaps; known ones are skipped."""
+	"""Hourly (hooks.py). In the long queue: a first pull can download many invoices."""
+	if _covoro_rows():
+		frappe.enqueue(
+			pull_every_row, queue="long", timeout=3000, job_id="einvoice_covoro_received", deduplicate=True
+		)
+
+
+def pull_every_row():
 	for name in _covoro_rows():
 		try:
-			_pull(name, 2)
-			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+			pull_received(name)
 		except Exception:
 			frappe.db.rollback()
 			frappe.log_error(frappe.get_traceback(), f"Covoro incoming pull: {name}")
-
-
-# ============================================================== utilities
-def _json(r):
-	try:
-		body = r.json()
-	except ValueError:
-		return {}
-	return body if isinstance(body, dict) else {}
-
-
-def _error(body):
-	"""(code, message) of a Covoro ERROR body."""
-	err = body.get("error") if isinstance(body.get("error"), dict) else {}
-	return err.get("code"), err.get("message")
-
-
-def _utc(dt):
-	return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+	match_open()

@@ -38,6 +38,8 @@ from einvoice_erpgulf.core.invoice_lines import einvoice_lines
 
 INVOICE_NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 REVERSE_CHARGE_RATE = "5"  # UAE VAT rate; Covoro rule 9 wants it on AE categories
+# Covoro's master A5. The sandbox refuses the others in our list (31, 42, 48, 58).
+PAYMENT_MEANS_CODES = ("1", "10", "20", "21", "30", "49", "54", "55", "68")
 BANK_TRANSFER_CODES = ("30", "31", "42", "58")  # need PayeeFinancialAccount/ID
 IBAN = re.compile(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}")  # ISO 13616 shape; AE is 23 characters
 NO_AUTHORITY_BUYERS = ("9900000098", "9900000099")  # Covoro's endpoints for buyers without a TIN
@@ -94,7 +96,15 @@ def check_parties_and_payment(root, doc):
 	"""Covoro rules on parties and payment, all problems in one message."""
 	problems = _missing_authorities(root, doc)
 	means = root.findtext("cac:PaymentMeans/cbc:PaymentMeansCode", namespaces=NS)
-	if means in BANK_TRANSFER_CODES and root.find("cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID", NS) is None:
+	if means and means not in PAYMENT_MEANS_CODES:
+		problems.append(
+			_("Covoro does not accept Payment Means Code {0}. Set one of these on the {1}: {2}.").format(
+				means,
+				_("Mode of Payment") if doc.doctype == "Sales Invoice" else _("Purchase Invoice"),
+				", ".join(PAYMENT_MEANS_CODES),
+			)
+		)
+	elif means in BANK_TRANSFER_CODES and root.find("cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID", NS) is None:
 		problems.append(
 			_("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for {1} and tick Is Company Account.").format(
 				means, doc.company
@@ -209,7 +219,7 @@ class ItemCodes:
 
 	def _fail(self, what):
 		frappe.throw(
-			_("Row {0} ({1}): {2} on the Item. Covoro needs it.").format(self.idx, self.item_name, what),
+			_("Row {0} ({1}): {2} on the invoice line or on the Item. Covoro needs it.").format(self.idx, self.item_name, what),
 			title=_("Covoro e-invoice"),
 		)
 

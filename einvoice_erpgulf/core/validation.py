@@ -1,7 +1,7 @@
 """Validations hooked on Company and on Sales / Purchase Invoice."""
 import frappe
 from frappe import _
-from einvoice_erpgulf.core.registry import assert_provider_registered, get_profile_for_country
+from einvoice_erpgulf.core.registry import adapter_class, assert_provider_registered, get_profile_for_country
 from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany, validate_use_parent
 
 def validate_company_provider(doc, method=None):
@@ -57,8 +57,8 @@ def validate_accredited_service_provider(doc, method=None):
     # Fail here, with a clear message, rather than deep inside submit.
     assert_provider_registered(provider, company=doc.company)
 
-    # Country rules (profile.validate_document) before anything is sent.
-    get_profile_for_country(ec.row.country).validate_document(doc)
+    if sent_on_submit(doc):
+        check_document(doc)
 
     if not ec.settings_name():
         frappe.throw(_(
@@ -67,8 +67,22 @@ def validate_accredited_service_provider(doc, method=None):
         ).format(provider, ec.setup_label))
 
     ec.check_trn()
-    validate_party_address(doc)
 
+
+def sent_on_submit(doc):
+    """False for a Purchase Invoice whose provider sends it only by the Send Invoice
+    button (self-billing). Most purchase invoices are then never sent, so
+    their supplier needs no complete address."""
+    if doc.doctype != "Purchase Invoice":
+        return True
+    return bool(getattr(adapter_class(doc.company), "AUTO_SEND_PURCHASE_ON_SUBMIT", True))
+
+
+def check_document(doc):
+    """What the invoice itself needs before it is sent."""
+    # Country rules (profile.validate_document) before anything is sent.
+    get_profile_for_country(EInvoiceCompany(doc.company).row.country).validate_document(doc)
+    validate_party_address(doc)
 
 
 def get_address_required_fields():
