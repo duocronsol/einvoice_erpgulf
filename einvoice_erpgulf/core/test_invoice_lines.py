@@ -129,6 +129,11 @@ class TestShape(LinesTestCase):
 			custom_sac_code="", amount=100, net_rate=50, net_amount=100)
 		validate_json_lines(_invoice({"items": [line]}, net_total=100, vat=5))
 
+	def test_codes_sent_as_numbers_become_text(self):
+		line = _line(item_code=100234, barcode=6291041500213, custom_item_type_codes="G - Goods", custom_hs_code_=100630)
+		row = einvoice_lines(_invoice({"items": [line]}, net_total=100))[0]
+		self.assertEqual((row.item_code, row.barcode, row.custom_hs_code_), ("100234", "6291041500213", "100630"))
+
 	def test_missing_template_is_named(self):
 		self.assertFails(_invoice({"items": [_line(item_tax_template=None)]}), "item_tax_template")
 

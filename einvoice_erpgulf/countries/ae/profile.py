@@ -12,6 +12,8 @@ new adapters should use ``self.profile.<method>`` so they can serve a second
 country without edits.
 """
 
+import re
+
 import frappe
 from frappe import _
 
@@ -72,6 +74,76 @@ DISCREPANCY_CODES = {"DL8.61.1.A", "DL8.61.1.B", "DL8.61.1.C", "DL8.61.1.D", "DL
 STANDARD_TRANSACTION_TYPE = "XXXXXXXX : Standard invoice"
 
 
+# Unit name (lower-cased) -> code in the UAE list: UN/ECE Rec 20, and Rec 21 packages
+# with an X. Without an entry, the name itself is sent. Some names are a code for
+# something else: KGS is kilogram per second and CTN is a content ton.
+PACKAGE = "XPK"
+PACK_OF = re.compile(r"\d+\s?(s|pack)", re.IGNORECASE)  # 12S, 24S, 6 Pack: a pack of that many pieces
+UAE_UOMS = {
+	"pc": "EA",
+	"kgs": "KGM",
+	"kilo": "KGM",
+	"g": "GRM",
+	"gms": "GRM",
+	"grams": "GRM",
+	"ltrs": "LTR",
+	"litres": "LTR",
+	"ml": "MLT",
+	"doz": "DZN",
+	"ctn": "XCT",
+	"ctns": "XCT",
+	"carton": "XCT",
+	"cartons": "XCT",
+	"box": "XBX",
+	"boxes": "XBX",
+	"case": "XCS",
+	"pack": PACKAGE,
+	"packet": "XPA",
+	"pkt": "XPA",
+	"outer": "XOU",
+	"bag": "XBG",
+	"bags": "XBG",
+	"sack": "XSA",
+	"sachet": "XSH",
+	"pouch": "XPO",
+	"tray": "XPU",
+	"tin": "XTN",
+	"can": "XCX",
+	"bottle": "XBO",
+	"btl": "XBO",
+	"jar": "XJR",
+	"tube": "XTU",
+	"cup": "XCU",
+	"bucket": "XBJ",
+	"drum": "XDR",
+	"crate": "XCR",
+	"basket": "XBK",
+	"bunch": "XBH",
+	"roll": "XRO",
+	"sheet": "XST",
+	"bundle": "XBE",
+	"tonne": "TNE",
+	"millilitre": "MLT",
+	"centilitre": "CLT",
+	"centimeter": "CMT",
+	"millimeter": "MMT",
+	"kilometer": "KMT",
+	"inch": "INH",
+	"foot": "FOT",
+	"yard": "YRD",
+	"square meter": "MTK",
+	"square foot": "FTK",
+	"cubic meter": "MTQ",
+	"cubic foot": "FTQ",
+	"pound": "LBR",
+	"ounce": "ONZ",
+	"kilowatt-hour": "KWH",
+	"minute": "MIN",
+	"week": "WEE",
+	"month": "MON",
+}
+
+
 class AeProfile(PintProfile):
 	country_code = "AE"
 	country_name = "United Arab Emirates"
@@ -99,6 +171,17 @@ class AeProfile(PintProfile):
 	def endpoint_id_from_tax_id(self, tax_id):
 		"""Scheme 0235 uses the 10-digit TIN: the first 10 digits of the 15-digit TRN."""
 		return tin_from_trn(tax_id)
+
+	@property
+	def uom_table(self):
+		return {**super().uom_table, **UAE_UOMS}
+
+	def uom_to_unece(self, uom, default=None):
+		"""The Common Code of the UOM wins, so a site can correct any unit without a code change."""
+		uom = (uom or "").strip()
+		if PACK_OF.fullmatch(uom):
+			return codes.uom_common_code(uom) or PACKAGE
+		return codes.uom_common_code(uom) or super().uom_to_unece(uom, default)
 
 	def region_names(self):
 		return [EMIRATE_NAMES_TEXT]

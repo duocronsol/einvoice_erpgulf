@@ -219,7 +219,7 @@ class ItemCodes:
 
 	def _fail(self, what):
 		frappe.throw(
-			_("Row {0} ({1}): {2} on the Item. Covoro needs it.").format(self.idx, self.item_name, what),
+			_("Row {0} ({1}): {2} on the invoice line or on the Item. Covoro needs it.").format(self.idx, self.item_name, what),
 			title=_("Covoro e-invoice"),
 		)
 

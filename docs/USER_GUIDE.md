@@ -168,9 +168,12 @@ With *JSON Field*:
 
 - An invoice with JSON lines is e-invoiced with those lines. Its items table stays as it is in ERPNext.
 - An invoice without JSON lines is e-invoiced with its items table, as before.
+- The items do not have to exist in ERPNext. Each line brings its own item type, HS or SAC code and unit. The *Items* master is used only for a code that the line does not have.
 - On submit, the app checks the JSON lines. Each line may hold only the item fields that Covoro needs, and must name its Item Tax Template. Their net amounts must add up to the invoice's *Net Total*, and their VAT to *Total Taxes and Charges*, each within 0.01. Otherwise submit is blocked with a message that names the line or the total.
 
-The invoice form shows the lines in a collapsible section **E-Invoice Lines** under the items table, with a *Show JSON* button for the raw value. The section shows only on invoices that have JSON lines. The field is read only: only the integration writes it.
+The invoice form shows the lines in a collapsible section **E-Invoice Lines** under the items table, with a *Show JSON* button for the raw value. The section shows only on invoices that have JSON lines, with the item type, the HS code and the SAC code of each line. The field is read only: only the integration writes it.
+
+**Units.** For a UAE company, the app changes the usual unit names to the code that the e-invoice needs: *Nos* to EA, *Kgs* to KGM, *Ctn* and *Carton* to XCT, *Box* to XBX, *Pack* and *12S* to XPK. For any other unit, open the **UOM** and enter the UN/ECE code in **Common Code**. A Common Code always wins over the app's own table.
 
 The request format for the integration is in [JSON_LINES_API.md](JSON_LINES_API.md).
 

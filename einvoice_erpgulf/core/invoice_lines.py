@@ -32,6 +32,12 @@ LINE_FIELDS = frozenset((
 	"item_tax_template", "barcode", "custom_item_type_codes", "custom_hs_code_", "custom_sac_code",
 ))
 
+# An API caller may send these as numbers ("custom_hs_code_": 100630), but every builder reads text.
+_TEXT_FIELDS = (
+	"item_code", "item_name", "description", "uom", "item_tax_template", "barcode",
+	"custom_item_type_codes", "custom_hs_code_", "custom_sac_code",
+)
+
 # Row keys a copied Sales Invoice Item may carry. They are dropped: the
 # position in the list is the line number.
 _DROPPED_KEYS = frozenset(("doctype", "name", "idx", "parent", "parentfield", "parenttype"))
@@ -119,6 +125,7 @@ class JsonLines:
 					idx, ", ".join(sorted(unknown)), ", ".join(sorted(LINE_FIELDS))
 				)
 			)
+		data = {**data, **{key: str(data[key]).strip() for key in _TEXT_FIELDS if _given(data, key)}}
 		values = {key: value for key, value in data.items() if key not in _DROPPED_KEYS}
 		row = frappe.new_doc(ROW_DOCTYPE, parent_doc=self.doc, parentfield="items")
 		row.update(values)
