@@ -83,8 +83,9 @@ def get_data(filters):
     # ======================
     # ✅ STATUS LOGIC
     # ======================
-    if status == "Reported":
-        conditions.append("custom_reporting_status = 'reported'")
+    if status in ("Reported", "reported"):
+        # delivered = reported to the tax authority and also received by the buyer
+        conditions.append("custom_reporting_status IN ('reported', 'delivered')")
 
     elif status == "Failed":
         conditions.append("custom_reporting_status = 'failed'")

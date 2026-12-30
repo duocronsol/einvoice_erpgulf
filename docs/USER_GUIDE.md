@@ -221,9 +221,9 @@ To turn them into Purchase Invoices: open **Purchase Invoice → New**, *Get Ite
 
 **E-Invoice** workspace (under ERPNext Settings) gives the entry points.
 
-**E-Invoice Dashboard** (*Detailed Dashboard* shortcut) shows, for Sales and Purchase separately, the counts of *Reported From FTA*, *Success From ASP*, *Failed*, *Not Submitted* and *Cancelled* invoices, a Reported-vs-Failed chart, and the last 20 invoices of each type with their statuses.
+**E-Invoice Dashboard** (*Detailed Dashboard* shortcut) shows, for Sales and Purchase separately, the counts of the last 30 days: *Reported* (with *delivered*), *Success From ASP*, *Failed*, *Not Submitted* and *Cancelled* invoices, a Reported-vs-Failed chart, and the last 20 invoices of each type with their statuses.
 
-**E-Invoice Sales Status Report** and **E-Invoice Purchase Status Report** list invoices with *Reporting Status* and *UAE Status* for a date range. The *Status* filter takes `reported`, `failed`, `Not Submitted` or `Cancelled`; leave it blank for all. The reports are available to Accounts Manager / Accounts User (and Purchase User, Auditor for purchases).
+**E-Invoice Sales Status Report** and **E-Invoice Purchase Status Report** list invoices with *Reporting Status* and *UAE Status* for a date range. The *Status* filter takes `reported` (with `delivered`), `failed`, `Not Submitted` or `Cancelled`; leave it blank for all. The reports are available to Accounts Manager / Accounts User (and Purchase User, Auditor for purchases).
 
 ---
 
