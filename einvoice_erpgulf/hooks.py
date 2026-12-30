@@ -99,6 +99,8 @@ einvoice_providers = {
 # =====================================================================
 # core/setup.py installs the country fields for every country that has a
 # Company and appends every registered provider name to the dropdowns.
+# core/row_size.py drops empty leftover columns, so the new ones fit.
+before_install = "einvoice_erpgulf.core.row_size.make_room"
 after_install = "einvoice_erpgulf.core.setup.after_install"
 after_migrate = "einvoice_erpgulf.core.setup.after_migrate"
 
