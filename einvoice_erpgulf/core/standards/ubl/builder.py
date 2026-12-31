@@ -357,7 +357,10 @@ def party_from_company(company_name, profile, address_name=None, endpoint_id=Non
 	company = frappe.get_doc("Company", company_name)
 	address = frappe.get_doc("Address", address_name) if address_name else None
 	tax_id = company.get("tax_id")
-	if endpoint_id:
+	filled = profile.company_endpoint_id(company_name)
+	if filled:
+		endpoint_id, scheme = filled, profile.endpoint_scheme
+	elif endpoint_id:
 		endpoint_id, scheme = profile.endpoint(endpoint_id)
 	else:
 		endpoint_id, scheme = profile.endpoint_id_from_tax_id(tax_id), profile.endpoint_scheme
@@ -373,14 +376,14 @@ def party_from_company(company_name, profile, address_name=None, endpoint_id=Non
 	}
 
 
-def party_from_customer(customer_name, profile, address_name=None, endpoint_id=None):
+def party_from_customer(customer_name, profile, address_name=None, endpoint_id=None, doctype=None):
 	"""PartyInfo for the buyer (Customer) or, on a purchase, the Supplier."""
-	doctype = "Customer" if frappe.db.exists("Customer", customer_name) else "Supplier"
+	doctype = doctype or ("Customer" if frappe.db.exists("Customer", customer_name) else "Supplier")
 	party = frappe.get_doc(doctype, customer_name)
 	address = frappe.get_doc("Address", address_name) if address_name else None
 	tax_id = party.get("tax_id")
 	stored = party.get("custom_peppol_id")
-	endpoint_id, scheme = profile.endpoint(stored) if stored else (endpoint_id or profile.endpoint_id_from_tax_id(tax_id), profile.endpoint_scheme)
+	endpoint_id, scheme = profile.endpoint(stored) if stored else (endpoint_id or profile.endpoint_id_of(party), profile.endpoint_scheme)
 	return {
 		"name": party.get("customer_name") or party.get("supplier_name") or customer_name,
 		"registration_name": party.get("customer_name") or party.get("supplier_name") or customer_name,

@@ -38,7 +38,9 @@ class BaseAdapter:
         from einvoice_erpgulf.core.standards.ubl.builder import build_ubl, party_from_company, party_from_customer
 
         if doc.doctype == "Purchase Invoice":
-            supplier = supplier or party_from_customer(doc.supplier, self.profile, doc.get("supplier_address"))
+            supplier = supplier or party_from_customer(
+                doc.supplier, self.profile, doc.get("supplier_address"), doctype="Supplier"
+            )
             customer = customer or party_from_company(
                 doc.company, self.profile, doc.get("billing_address"), self.settings.get("participant_id")
             )

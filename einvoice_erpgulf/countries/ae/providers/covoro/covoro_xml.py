@@ -87,9 +87,23 @@ def build_covoro_xml(adapter, doc):
 		codes.apply(line)
 	limit_quantity_decimals(root)
 	apply_transaction_details(root, doc)
+	check_own_tin(root, doc, adapter.tin())
 	check_parties_and_payment(root, doc)
 	check_against_invoice(root, doc)
 	return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def check_own_tin(root, doc, login_tin):
+	"""Our company on the document must be the one that logs in at Covoro."""
+	role = "AccountingCustomerParty" if doc.doctype == "Purchase Invoice" else "AccountingSupplierParty"
+	tin = root.findtext(f"cac:{role}/cac:Party/cbc:EndpointID", namespaces=NS)
+	if tin != login_tin:
+		frappe.throw(
+			_("The e-invoice of {0} has TIN {1}, but the Covoro login is for TIN {2}. Enter the TIN on Company {0}.").format(
+				doc.company, tin or "-", login_tin
+			),
+			title=_("Covoro e-invoice"),
+		)
 
 
 def check_parties_and_payment(root, doc):

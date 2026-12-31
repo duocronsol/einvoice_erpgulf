@@ -87,6 +87,18 @@ class TestIncomingMatch(unittest.TestCase):
 		self.assertIsNone(row.company)  # two companies share the TRN
 		self.assertIn("yet", row.match_note)
 
+	def test_vat_group_shows_the_company_that_received_it(self):
+		self.assertEqual(match(received(company="BRANCH A")).company, "BRANCH A")
+		self.assertIsNone(match(received(company="NOT THE BUYER")).company)
+
+	def test_own_trn_of_a_vat_group_member(self):
+		with patch.object(im.frappe, "get_all", return_value=["M"]) as get_all:
+			self.assertEqual(im._with_trn("Company", "104111478400003"), ["M"])
+			self.assertEqual(im._with_trn("Company", None), [])
+		get_all.assert_called_once_with(
+			"Company", or_filters={"tax_id": "104111478400003", "custom_tin": "1041114784"}, pluck="name"
+		)
+
 	def test_two_with_one_number(self):
 		row = match(received(), [pi("INV-1"), pi("INV-2", company="BRANCH A")])
 		self.assertEqual((row.match_status, row.purchase_invoice), ("To Match", None))
@@ -125,13 +137,13 @@ class TestIncomingMatch(unittest.TestCase):
 	def test_link_by_hand_is_checked(self):
 		row = received(document_type="Credit Note")
 		ok = frappe._dict(name="RET-1", docstatus=1, is_return=1, company="C", supplier="S")
-		trns = {"Company": BUYER_TRN, "Supplier": SUPPLIER_TRN}
-		with patch.object(im.frappe.db, "get_value", side_effect=lambda doctype, *a: trns[doctype]):
+		names = {"Company": ["C"], "Supplier": ["S"]}
+		with patch.object(im, "_with_trn", side_effect=lambda doctype, trn: names[doctype]):
 			im._check_link(row, ok)
 			for wrong in ({"docstatus": 0}, {"is_return": 0}):
 				with self.assertRaises(frappe.ValidationError):
 					im._check_link(row, frappe._dict(ok, **wrong))
-			trns["Supplier"] = "9"
+			names["Supplier"] = []
 			with self.assertRaisesRegex(frappe.ValidationError, "TRN of Supplier"):
 				im._check_link(row, ok)
 			with self.assertRaises(frappe.ValidationError):

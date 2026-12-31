@@ -32,7 +32,7 @@ from lxml import etree
 from einvoice_erpgulf.core.base import BaseAdapter
 from einvoice_erpgulf.core.incoming_match import match_open
 from einvoice_erpgulf.countries.ae import pint_ae
-from einvoice_erpgulf.countries.ae.profile import tin_from_trn
+from einvoice_erpgulf.countries.ae.tin import company_tin
 from einvoice_erpgulf.countries.ae.providers.covoro.attachments import InvoiceAttachments, add_details
 from einvoice_erpgulf.countries.ae.providers.covoro.covoro_xml import build_covoro_xml
 from einvoice_erpgulf.countries.ae.providers.covoro.received import ReceivedInvoices, utc_window
@@ -80,11 +80,10 @@ class CovoroAdapter(BaseAdapter):
 
 	# ---------------------------------------------------------- auth
 	def tin(self):
-		"""10-digit TIN (first 10 digits of the TRN) the token is bound to."""
-		trn = self.settings.trn or frappe.db.get_value("Company", self.settings.company, "tax_id")
-		tin = tin_from_trn(trn)
+		"""10-digit TIN the token is bound to: the seller's own, also in a VAT group."""
+		tin = company_tin(self.settings.company, self.settings.trn)
 		if len(tin) != 10:
-			frappe.throw(_("Set the 15-digit TRN on E-Invoice Provider Settings {0}.").format(self.settings.name))
+			frappe.throw(_("Enter the TIN on Company {0}.").format(self.settings.company))
 		return tin
 
 	def _fetch_token(self):

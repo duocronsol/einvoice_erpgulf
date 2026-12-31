@@ -89,7 +89,7 @@ def build(doc, xml):
 		patch(f"{module}.apply_transaction_details"),
 		patch(f"{module}.check_against_invoice"),
 	):
-		return etree.fromstring(build_covoro_xml(None, doc))
+		return etree.fromstring(build_covoro_xml(MagicMock(tin=lambda: None), doc))
 
 
 class TestCovoroXml(UnitTestCase):
@@ -234,6 +234,9 @@ def response(status, body):
 
 
 class TestCovoroAdapter(UnitTestCase):
+	def setUp(self):
+		self.enterContext(patch.object(covoro, "company_tin", return_value="1004722318"))
+
 	def test_status_mapping(self):
 		a = adapter()
 		expected = {

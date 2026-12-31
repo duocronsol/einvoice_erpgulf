@@ -88,6 +88,15 @@ class BaseProfile:
 		Default: the tax ID itself, digits only. Countries override."""
 		return "".join(c for c in (tax_id or "") if c.isalnum())
 
+	def endpoint_id_of(self, party):
+		"""The participant identifier of a Customer or Supplier without a Peppol ID."""
+		return self.endpoint_id_from_tax_id(party.get("tax_id"))
+
+	def company_endpoint_id(self, company):
+		"""An identifier filled on our Company itself. It wins over the Participant ID
+		of the Provider Settings. Default: there is no such field."""
+		return None
+
 	def tax_category_code(self, label):
 		"""'S - Standard rated' -> 'S'. Accepts the full label, the plain text or
 		the bare code; anything else throws."""
