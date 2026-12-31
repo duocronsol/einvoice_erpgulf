@@ -83,7 +83,7 @@ class CovoroAdapter(BaseAdapter):
 		"""10-digit TIN the token is bound to: the seller's own, also in a VAT group."""
 		tin = company_tin(self.settings.company, self.settings.trn)
 		if len(tin) != 10:
-			frappe.throw(_("Enter the TIN on Company {0}.").format(self.settings.company))
+			frappe.throw(_("Enter the TIN Number on Company {0}.").format(self.settings.company))
 		return tin
 
 	def _fetch_token(self):

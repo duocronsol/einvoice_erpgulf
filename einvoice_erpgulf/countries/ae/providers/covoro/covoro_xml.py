@@ -99,7 +99,7 @@ def check_own_tin(root, doc, login_tin):
 	tin = root.findtext(f"cac:{role}/cac:Party/cbc:EndpointID", namespaces=NS)
 	if tin != login_tin:
 		frappe.throw(
-			_("The e-invoice of {0} has TIN {1}, but the Covoro login is for TIN {2}. Enter the TIN on Company {0}.").format(
+			_("The e-invoice of {0} has TIN {1}, but the Covoro login is for TIN {2}. Enter the TIN Number on Company {0}.").format(
 				doc.company, tin or "-", login_tin
 			),
 			title=_("Covoro e-invoice"),

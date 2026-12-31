@@ -198,7 +198,7 @@ Run this after a developer has added `countries/<cc>/profile.py`, its `fixtures/
 | 10.12 | Final statuses | Provider reports "delivered" (4-corner country) | Scheduler stops polling the invoice; ribbon shows a final state |
 | 10.13 | UBL route (if the provider takes XML) | Submit | The attached document is a UBL `Invoice` / `CreditNote` with the country's CustomizationID and ProfileID; totals consistent with the ERPNext invoice; a credit note carries `BillingReference` |
 | 10.14 | Regression on the UAE Company | Repeat 3.2 and 3.5 on the UAE Company of the same site | Unchanged: UAE labels, UAE fields, FTA ribbon |
-| 10.15 | VAT group TIN (UAE) | Company → Tax ID = the group TRN, TIN = the company's own TIN; submit a Sales Invoice | Seller `EndpointID` = the TIN, seller tax `CompanyID` = the group TRN. With an empty TIN the invoice is not sent and the message asks for the TIN |
+| 10.15 | VAT group TIN (UAE) | Company → Tax ID = the group TRN, TIN Number = the company's own TIN; submit a Sales Invoice | Seller `EndpointID` = the TIN, seller tax `CompanyID` = the group TRN. With an empty TIN Number the invoice is not sent and the message asks for the TIN |
 
 ## 11. Result sheet
 

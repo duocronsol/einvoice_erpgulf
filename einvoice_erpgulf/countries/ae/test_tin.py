@@ -61,7 +61,7 @@ class TestCompanyTin(TinTestCase):
 		self.assertEqual(tin.company_tin("Own TRN"), "1004722318")
 
 	def test_shared_trn_without_tin_is_refused(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "Enter the TIN on Company Member without TIN"):
+		with self.assertRaisesRegex(frappe.ValidationError, "Enter the TIN Number on Company Member without TIN"):
 			tin.company_tin("Member without TIN")
 
 	def test_member_cannot_use_the_login_of_another_member(self):
@@ -129,7 +129,7 @@ class TestField(unittest.TestCase):
 	def test_trn_in_the_tin_field(self):
 		self.addCleanup(frappe.clear_messages)
 		for value in (GROUP_TRN, "104111478", "10411147VG"):
-			with self.assertRaisesRegex(frappe.ValidationError, "TIN must have 10 digits"):
+			with self.assertRaisesRegex(frappe.ValidationError, "TIN Number must have 10 digits"):
 				tin.validate_tin(MagicMock(get=lambda _field, value=value: value))
 
 

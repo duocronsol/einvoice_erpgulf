@@ -74,7 +74,7 @@ from einvoice_erpgulf.countries.ae.profile import (
 
 When you need a helper that is not there, add it to the country's `profile.py` if a second provider in that country would need it; to `core/standards/<standard>/` if every country on that standard would; keep it in the adapter if only that provider's API cares. New adapters should use `self.profile.<method>` rather than the module-level imports, so a second country's copy of the adapter only needs that country's API changes.
 
-**On screen:** *Company* → TIN, or TRN when it is empty; *Address* → Emirate / Country (feeds `resolve_address_codes`); the VAT category on the invoice and its items (feeds `vat_category_code`); *UOM* on the invoice line (feeds `uom_to_unece`). When those are wrong the ASP rejects the invoice, and the fix is in the master data, not in code.
+**On screen:** *Company* → TIN Number, or TRN when it is empty; *Address* → Emirate / Country (feeds `resolve_address_codes`); the VAT category on the invoice and its items (feeds `vat_category_code`); *UOM* on the invoice line (feeds `uom_to_unece`). When those are wrong the ASP rejects the invoice, and the fix is in the master data, not in code.
 
 ### `countries/<cc>/providers/<asp>/adapter.py` — the only ASP-specific file
 

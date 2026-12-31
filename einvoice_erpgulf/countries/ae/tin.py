@@ -3,7 +3,7 @@
 The TIN is the first 10 digits of the party's own TRN. A member of a VAT group
 has the group's TRN in Tax ID, and the group's TIN must not be used (Ministry
 of Finance, Electronic Invoicing Guidelines v1.1, p. 3 and 38). So a member's
-own TIN is filled in the TIN field of the Company, Customer or Supplier.
+own TIN is filled in the TIN Number field of the Company, Customer or Supplier.
 """
 
 import re
@@ -45,7 +45,7 @@ def company_tin(company, trn=None):
 	trn = (trn or frappe.db.get_value("Company", company, "tax_id") or "").strip()
 	if frappe.db.count("Company", {"tax_id": trn}) > 1:
 		frappe.throw(
-			_("Enter the TIN on Company {0}. Its TRN {1} is also on other companies, so ERPNext cannot take the TIN from it.").format(
+			_("Enter the TIN Number on Company {0}. Its TRN {1} is also on other companies, so ERPNext cannot take the TIN from it.").format(
 				company, trn
 			)
 		)
@@ -72,5 +72,5 @@ def validate_tin(doc, method=None):
 	if not tin:
 		return
 	if not re.fullmatch(r"[0-9]{10}", tin):
-		frappe.throw(_("TIN must have 10 digits. {0} is not a TIN. The 15-digit TRN goes in Tax ID.").format(tin))
+		frappe.throw(_("TIN Number must have 10 digits. {0} is not a TIN. The 15-digit TRN goes in Tax ID.").format(tin))
 	doc.set(FIELD, tin)

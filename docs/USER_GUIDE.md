@@ -18,7 +18,7 @@ Open **Company** → your company → tab *UAE E-invoicing* (or scroll to the cu
 | Accredited Service Providers | Your ASP. The dropdown lists every FTA-accredited ASP, but Company only saves with one that has an adapter in the app; the others are refused with a message naming the supported ones. |
 | Allow credit-note without original invoice in the system | Tick only if you issue credit notes against invoices that were never in ERPNext (migration cases). |
 | Tax ID | Your 15-digit TRN. In a VAT group, the TRN of the group. |
-| TIN | UAE only: the company's own 10-digit TIN. Needed in a VAT group. Empty: the first 10 digits of Tax ID. |
+| TIN Number | UAE only: the company's own 10-digit TIN. Needed in a VAT group. Empty: the first 10 digits of Tax ID. |
 | Address | The company's default address must have *Country* and, for the UAE, *Emirate* filled. |
 
 #### Companies in a VAT group
@@ -26,16 +26,16 @@ Open **Company** → your company → tab *UAE E-invoicing* (or scroll to the cu
 The members of a VAT group share one TRN, but each member has its own TIN. The e-invoice needs both: the group TRN as the seller's tax number, and the member's own TIN as its electronic address. The Ministry of Finance does not allow the TIN of the group.
 
 1. Set *Tax ID* on each member to the group TRN.
-2. Set **TIN** on each member to its own 10-digit TIN. It is the first 10 digits of the member's own TRN, not of the group TRN.
+2. Set **TIN Number** on each member to its own 10-digit TIN. It is the first 10 digits of the member's own TRN, not of the group TRN.
 3. Give each member its own *E-Invoice Enabled* tick, provider and E-Invoice Provider Settings row. The provider registers each TIN separately.
 
-When companies share a TRN and the TIN is empty, ERPNext does not log in to Covoro. It asks for the TIN.
+When companies share a TRN and TIN Number is empty, ERPNext does not log in to Covoro. It asks for the TIN Number.
 
 #### Branches of one company
 
 A branch has the TIN of its main company. When the main company is the direct parent in ERPNext, the branch can use the parent's setup:
 
-1. On the parent company, set the TIN, *E-Invoice Enabled*, the provider and the E-Invoice Provider Settings row.
+1. On the parent company, set the TIN Number, *E-Invoice Enabled*, the provider and the E-Invoice Provider Settings row.
 2. On the branch, tick **Use Parent Company's E-Invoicing**. The tick shows only on a company that has a *Parent Company* and is not a group. *E-Invoice Enabled* and the provider then hide on the branch.
 
 How it works:
@@ -94,7 +94,7 @@ On every **Customer** and **Supplier** you invoice electronically:
 | Field | Notes |
 | --- | --- |
 | Tax ID | Their TRN. |
-| TIN | UAE only: their own 10-digit TIN. Needed when they are in a VAT group: ask them for it. Empty: the first 10 digits of Tax ID. |
+| TIN Number | UAE only: their own 10-digit TIN. Needed when they are in a VAT group: ask them for it. Empty: the first 10 digits of Tax ID. |
 | Peppol ID | Their Peppol participant ID. Required by Marmin for every party. When it is filled, it is used in place of the TIN. |
 | Legal Registration Identifier Type | *Commercial/Trade license*, *Emirates ID*, *Passport* or *Cabinet decision*. |
 | Trade License Number, Legal Registration Authority | Shown when the type is *Commercial/Trade license*. |
