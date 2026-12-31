@@ -72,6 +72,7 @@ class ReceivedInvoices:
 			"doctype": INCOMING,
 			"document_id": row["uuid"],
 			"match_status": TO_MATCH,
+			"company": self.settings.company,
 			"document_type": DOCUMENT_TYPES.get(invoice["type_code"], invoice["type_code"]),
 			"supplier_name": invoice["supplier_name"],
 			"supplier_trn": invoice["vat_number"],

@@ -19,6 +19,7 @@ from frappe import _
 
 from einvoice_erpgulf.core import codes, numbers
 from einvoice_erpgulf.core.standards.pint.profile import PintProfile
+from einvoice_erpgulf.countries.ae.tin import check_branch_tin, filled_company_tin, tin_from_trn, tin_of
 
 # ---------------------------------------------------------------- code tables
 # Emirate name (as on Address.emirate) -> Peppol country subdivision code
@@ -172,6 +173,12 @@ class AeProfile(PintProfile):
 		"""Scheme 0235 uses the 10-digit TIN: the first 10 digits of the 15-digit TRN."""
 		return tin_from_trn(tax_id)
 
+	def endpoint_id_of(self, party):
+		return tin_of(party)
+
+	def company_endpoint_id(self, company):
+		return filled_company_tin(company)
+
 	@property
 	def uom_table(self):
 		return {**super().uom_table, **UAE_UOMS}
@@ -196,6 +203,7 @@ class AeProfile(PintProfile):
 				),
 				title=_("Invoice Transaction Type Code Required"),
 			)
+		check_branch_tin(doc.company)
 
 	# PINT-AE transaction type flags (BTAE-02) are read off the invoice
 	transaction_type_pattern = staticmethod(lambda doc: transaction_type_pattern(doc))
@@ -239,13 +247,6 @@ def endpoint(peppol_id, default_scheme=DEFAULT_ENDPOINT_SCHEME):
 		scheme, value = peppol_id.split(":", 1)
 		return value.strip(), scheme.strip()
 	return peppol_id, default_scheme
-
-
-def tin_from_trn(trn):
-	"""The Peppol endpoint (scheme 0235) uses the 10-digit TIN, which is the
-	first 10 digits of the 15-digit TRN."""
-	digits = "".join(c for c in (trn or "") if c.isdigit())
-	return digits[:10]
 
 
 def emirate_code(emirate_name):

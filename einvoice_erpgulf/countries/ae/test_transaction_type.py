@@ -7,6 +7,7 @@ Run on a site with tests off:
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import frappe
 
@@ -30,6 +31,9 @@ def _fields():
 
 
 class TestTransactionType(unittest.TestCase):
+	def setUp(self):
+		self.enterContext(patch("einvoice_erpgulf.countries.ae.profile.check_branch_tin"))  # needs a Company
+
 	def test_empty_is_refused(self):
 		for code in (None, ""):
 			with self.assertRaises(frappe.ValidationError):

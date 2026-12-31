@@ -17,22 +17,36 @@ Open **Company** → your company → tab *UAE E-invoicing* (or scroll to the cu
 | E-Invoice Enabled | Tick. Until this is ticked the app does nothing for this company. |
 | Accredited Service Providers | Your ASP. The dropdown lists every FTA-accredited ASP, but Company only saves with one that has an adapter in the app; the others are refused with a message naming the supported ones. |
 | Allow credit-note without original invoice in the system | Tick only if you issue credit notes against invoices that were never in ERPNext (migration cases). |
-| Tax ID | Your 15-digit TRN. The Peppol ID (first 10 digits) is derived from it. |
+| Tax ID | Your 15-digit TRN. In a VAT group, the TRN of the group. |
+| TIN Number | UAE only: the company's own 10-digit TIN. Needed in a VAT group. Empty: the first 10 digits of Tax ID. |
 | Address | The company's default address must have *Country* and, for the UAE, *Emirate* filled. |
 
 #### Companies in a VAT group
 
-A company that is a member of its parent company's VAT group (same TRN as the parent) can use the parent's e-invoicing setup. Then you do not need a second provider account and credentials for the same TRN.
+The members of a VAT group share one TRN, but each member has its own TIN. The e-invoice needs both: the group TRN as the seller's tax number, and the member's own TIN as its electronic address. The Ministry of Finance does not allow the TIN of the group.
 
-1. On the parent company, set *E-Invoice Enabled*, the provider and the E-Invoice Provider Settings row as usual.
-2. On the member company, tick **Use Parent Company's E-Invoicing**. The tick shows only on a company that has a *Parent Company* and is not a group. *E-Invoice Enabled* and the provider then hide on the member.
+1. Set *Tax ID* on each member to the group TRN.
+2. Set **TIN Number** on each member to its own 10-digit TIN. It is the first 10 digits of the member's own TRN, not of the group TRN.
+3. Give each member its own *E-Invoice Enabled* tick, provider and E-Invoice Provider Settings row. The provider registers each TIN separately.
+
+When companies share a TRN and TIN Number is empty, ERPNext does not log in to Covoro. It asks for the TIN Number.
+
+#### Branches of one company
+
+A branch has the TIN of its main company. When the main company is the direct parent in ERPNext, the branch can use the parent's setup:
+
+1. On the parent company, set the TIN Number, *E-Invoice Enabled*, the provider and the E-Invoice Provider Settings row.
+2. On the branch, tick **Use Parent Company's E-Invoicing**. The tick shows only on a company that has a *Parent Company* and is not a group. *E-Invoice Enabled* and the provider then hide on the branch.
 
 How it works:
 
-- The member's invoices are sent with the parent's provider and credentials.
-- The seller on the invoice (name, TRN, address) is still the member company.
-- The member must have the same Tax ID (TRN) as the parent, and the same country. A different TRN stops the Company save, and the invoice submit, with a message. An empty TRN stops the invoice submit.
+- The branch's invoices are sent with the parent's provider, credentials and TIN.
+- The seller on the invoice (name, TRN, address) is still the branch.
+- The branch must have the same Tax ID (TRN) and country as the parent. A different TRN stops the Company save, and the invoice submit, with a message. An empty TRN stops the invoice submit.
+- A TIN that is not the parent's TIN stops the invoice submit. That company needs its own setup.
 - Only one level: the tick uses the direct parent's setup, not the setup of the parent's parent.
+
+When the main company is not the direct parent, give the branch its own Provider Settings row with the TIN and login of the main company.
 
 The e-invoice buttons and the status ribbon show only on invoices of companies with e-invoicing on (their own setup or the parent's). After you change a company's setup, reload the page.
 
@@ -64,8 +78,8 @@ Save, then use the **E-Invoicing** button group:
 
 | Field | Notes |
 | --- | --- |
-| TRN | The 15-digit TRN of the seller. Covoro ties the login to it, so each TRN needs its own row. |
-| Client ID / Client Secret, Username / Password | From Covoro, for that TRN. |
+| TRN | The 15-digit TRN of the seller. Covoro ties the login to the TIN on the Company. When the Company has no TIN, ERPNext uses the first 10 digits of this TRN. |
+| Client ID / Client Secret, Username / Password | From Covoro, for that TIN. |
 | Send Attachments with Invoice | Off by default. On: the files attached to the invoice go to the buyer with the e-invoice (section 2.8). |
 | Last Received Invoices Check | The last complete check for supplier invoices (section 3.2). Filled by ERPNext. |
 
@@ -80,7 +94,8 @@ On every **Customer** and **Supplier** you invoice electronically:
 | Field | Notes |
 | --- | --- |
 | Tax ID | Their TRN. |
-| Peppol ID | Their Peppol participant ID. Required by Marmin for every party; recommended everywhere. |
+| TIN Number | UAE only: their own 10-digit TIN. Needed when they are in a VAT group: ask them for it. Empty: the first 10 digits of Tax ID. |
+| Peppol ID | Their Peppol participant ID. Required by Marmin for every party. When it is filled, it is used in place of the TIN. |
 | Legal Registration Identifier Type | *Commercial/Trade license*, *Emirates ID*, *Passport* or *Cabinet decision*. |
 | Trade License Number, Legal Registration Authority | Shown when the type is *Commercial/Trade license*. |
 | FZ Beneficiary ID | Free-zone beneficiary ID where applicable. |
@@ -161,7 +176,7 @@ In the **Sales Invoice list**, select two or more invoices → *Actions → Send
 
 An integration that creates large Sales Invoices through the API can keep one summary row in the items table. It then sends the full invoice lines in the field *E-Invoice Lines (JSON)*. The e-invoice uses those lines when the Provider Settings row says so.
 
-1. Open the company's **E-Invoice Provider Settings** row. For a company in a VAT group, open the parent company's row.
+1. Open the company's **E-Invoice Provider Settings** row. For a branch that uses its parent's setup, open the parent company's row.
 2. On the *Invoice Lines* tab, set **Invoice Lines From** to *JSON Field*.
 3. Save.
 

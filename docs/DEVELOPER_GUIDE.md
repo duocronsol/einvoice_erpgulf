@@ -57,7 +57,7 @@ The UAE profile also keeps module-level names for the adapters written before th
 | Group | Names | Notes |
 | --- | --- | --- |
 | Numbers | `dec`, `money`, `qty`, `num`, `TWO`, `SIX` | `Decimal(str(x))` based; `money` is 2 dp half-up, `qty` 6 dp, `num` strips trailing zeros |
-| Peppol identifiers | `DEFAULT_ENDPOINT_SCHEME` (0235), `endpoint(peppol_id)`, `tin_from_trn(trn)` | `endpoint` returns `(id, scheme)`; the TIN is the first 10 digits of the 15-digit TRN |
+| Peppol identifiers | `DEFAULT_ENDPOINT_SCHEME` (0235), `endpoint(peppol_id)`, `tin_from_trn(trn)` | `endpoint` returns `(id, scheme)`; the TIN is the first 10 digits of the party's own 15-digit TRN. For a party record use `tin_of` in `countries/ae/tin.py` |
 | Process IDs | `PROCESS_BILLING`, `PROCESS_SELF_BILLING`, `INVOICE_TYPE_*` | PINT-AE customization / profile IDs and UNCL1001 codes 380, 381, 389, 396 |
 | Code tables | `EMIRATE_CODES` + `emirate_code()`, `VAT_CODES` + `vat_category_code()`, `LEGAL_REGISTRATION_TYPES`, `DISCREPANCY_CODES`, `UOM_TO_UNECE` + `uom_to_unece()` / `uom_to_unece_table(piece_code)` | `vat_category_code` accepts the full label, the plain text or the bare code and throws on anything else; `uom_to_unece_table("H87")` for ASPs that want H87 instead of EA for pieces |
 | Label parsing | `split_code(label)`, `transaction_type_pattern(doc)`, `transaction_type_flags(doc)` | `'30 - Credit transfer'` to `('30', 'Credit transfer')`; `'1XXXXXX : ...'` to `'1XXXXXX'` or the 8-bit `'10000000'` |
@@ -74,7 +74,7 @@ from einvoice_erpgulf.countries.ae.profile import (
 
 When you need a helper that is not there, add it to the country's `profile.py` if a second provider in that country would need it; to `core/standards/<standard>/` if every country on that standard would; keep it in the adapter if only that provider's API cares. New adapters should use `self.profile.<method>` rather than the module-level imports, so a second country's copy of the adapter only needs that country's API changes.
 
-**On screen:** *Company* → TRN (feeds `tin_from_trn`); *Address* → Emirate / Country (feeds `resolve_address_codes`); the VAT category on the invoice and its items (feeds `vat_category_code`); *UOM* on the invoice line (feeds `uom_to_unece`). When those are wrong the ASP rejects the invoice, and the fix is in the master data, not in code.
+**On screen:** *Company* → TIN Number, or TRN when it is empty; *Address* → Emirate / Country (feeds `resolve_address_codes`); the VAT category on the invoice and its items (feeds `vat_category_code`); *UOM* on the invoice line (feeds `uom_to_unece`). When those are wrong the ASP rejects the invoice, and the fix is in the master data, not in code.
 
 ### `countries/<cc>/providers/<asp>/adapter.py` — the only ASP-specific file
 
@@ -315,7 +315,7 @@ Create a Provider Settings row for the ASP (credentials, Base URL Override for s
 - No `_()` at module or class level (Semgrep: frappe-breaks-multitenancy). Wrap messages in a method.
 - Never use the `Authorization: Bearer` header for webhooks. Frappe intercepts it and returns 401 before your guest method runs; ask the ASP to send the token in a custom header (e.g. `X-TCA-Token`).
 - The webhook URL must be reachable from the internet, not just the office. Test from mobile data.
-- TIN vs TRN: the Peppol endpoint (scheme 0235) uses the 10-digit TIN, the first 10 digits of the 15-digit TRN (`pint.tin_from_trn`).
+- TIN vs TRN: the Peppol endpoint (scheme 0235) uses the 10-digit TIN. It is the `custom_tin` field of the Company, Customer or Supplier, else the first 10 digits of the TRN (`countries/ae/tin.py`). A VAT group member has the group's TRN in Tax ID, so its TIN must come from the field.
 - Strip credentials: a trailing space in `client_id` or secret gives a 401 with an empty body.
 - Tabs, ruff-clean; the Testing Guide's section 9 run against the sandbox, with screenshots in the PR.
 

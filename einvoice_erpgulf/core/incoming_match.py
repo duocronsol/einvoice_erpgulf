@@ -131,8 +131,15 @@ class IncomingMatch:
 			return pi.base_grand_total
 		return None
 
+	def _company(self):
+		"""The buying company while no Purchase Invoice is linked. In a VAT group many
+		companies have the buyer's TRN: then the company whose login received it."""
+		if len(self.companies) == 1:
+			return self.companies[0]
+		return self.row.company if self.row.company in self.companies else None
+
 	def _save(self, status, pi, note):
-		company = pi.company if pi else (self.companies[0] if len(self.companies) == 1 else None)
+		company = pi.company if pi else self._company()
 		supplier = pi.supplier if pi else (self.suppliers[0] if len(self.suppliers) == 1 else None)
 		values = {
 			"match_status": status,
@@ -211,13 +218,17 @@ def _check_link(row, pi):
 	if bool(pi.is_return) != (row.document_type == CREDIT_NOTE):
 		frappe.throw(_("Link a credit note to a purchase return, and an invoice to a normal purchase invoice."))
 	for doctype, name, trn in (("Company", pi.company, row.buyer_trn), ("Supplier", pi.supplier, row.supplier_trn)):
-		if (frappe.db.get_value(doctype, name, "tax_id") or "").strip() != (trn or ""):
+		if name not in _with_trn(doctype, trn):
 			frappe.throw(_("The TRN of {0} {1} is not {2}, the TRN on the e-invoice.").format(_(doctype), name, trn or "-"))
 
 
 # ---------------------------------------------------------------- helpers
 def _with_trn(doctype, trn):
-	return frappe.get_all(doctype, filters={"tax_id": trn}, pluck="name") if trn else []
+	"""Companies or suppliers with this TRN. A VAT group member has the group's TRN in
+	Tax ID, but the e-invoice can name its own TRN: that one starts with its TIN."""
+	if not trn:
+		return []
+	return frappe.get_all(doctype, or_filters={"tax_id": trn, "custom_tin": trn[:10]}, pluck="name")
 
 
 def _names(rows):

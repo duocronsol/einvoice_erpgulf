@@ -142,8 +142,13 @@ doctype_list_js = {
 # =====================================================================
 doc_events = {
     "Company": {
-        "validate": "einvoice_erpgulf.core.validation.validate_company_provider",
+        "validate": [
+            "einvoice_erpgulf.core.validation.validate_company_provider",
+            "einvoice_erpgulf.countries.ae.tin.validate_tin",
+        ],
     },
+    "Customer": {"validate": "einvoice_erpgulf.countries.ae.tin.validate_tin"},
+    "Supplier": {"validate": "einvoice_erpgulf.countries.ae.tin.validate_tin"},
     "Sales Invoice": {
         "before_insert": "einvoice_erpgulf.core.invoice_status.reset_on_insert",
         "validate": "einvoice_erpgulf.countries.ae.vat_group.set_vat_category",
