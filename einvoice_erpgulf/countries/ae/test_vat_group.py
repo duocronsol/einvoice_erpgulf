@@ -60,7 +60,7 @@ class TestVatGroup(unittest.TestCase):
 	def setUp(self):
 		for patcher in (
 			patch.object(ec_module, "_company", side_effect=COMPANIES.__getitem__),
-			patch.object(vat_group, "_customer_trn", side_effect=CUSTOMERS.__getitem__),
+			patch.object(vat_group, "_buyer_trn", side_effect=lambda buyer, _type: CUSTOMERS[buyer]),
 		):
 			patcher.start()
 			self.addCleanup(patcher.stop)

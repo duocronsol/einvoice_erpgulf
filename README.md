@@ -8,7 +8,7 @@ One app, one folder per country, one folder per provider under it. The common co
 | --- | --- |
 | Countries shipped | **United Arab Emirates** (PINT-AE, FTA, accredited ASPs) — in production. **Oman** (PINT-OM, Oman Tax Authority) — profile ready, four constants to confirm against the OTA specification. **Belgium** (Peppol BIS 3.0 / EN 16931, mandatory B2B since 2026) — access point **A-Cube**, tested on the A-Cube sandbox. Any other PINT or EN 16931 country is a profile away; the [Country Guide](docs/COUNTRIES.md) covers each one. |
 | Providers | Provider-agnostic. Each is one folder under `countries/<cc>/providers/`; the live list is `einvoice_providers` in `hooks.py`. Pull requests for new providers and countries are welcome. |
-| Documents | Sales Invoice (invoice, credit note), Purchase Invoice (self-billed invoice and credit note), incoming supplier invoices |
+| Documents | Sales Invoice (invoice, credit note), Purchase Invoice (self-billed invoice and credit note, and charges to suppliers), incoming supplier invoices |
 | Frappe / ERPNext | Version 15 and 16 · also available on Frappe Cloud |
 | Licence | MIT (see `license.txt`) — 100 % open source |
 | Maintainer | [ERPGulf](https://www.erpgulf.com) · support@erpgulf.com |

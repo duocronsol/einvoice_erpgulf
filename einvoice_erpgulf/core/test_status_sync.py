@@ -131,6 +131,32 @@ class TestQuery(unittest.TestCase):
 					missing = not values.custom_document_xml or not values.custom_document_pdf
 					self.assertTrue(status not in final or (status == "reported" and missing), row.name)
 
+	def test_an_old_invoice_sent_today_is_checked(self):
+		"""Read only: dated before the lookback, found through the log of sent invoices."""
+		since = frappe.utils.add_days(frappe.utils.nowdate(), -status_sync.SYNC_LOOKBACK_DAYS)
+		for doctype in status_sync.INVOICE_DOCTYPES:
+			sql = status_sync._sent_late(frappe.qb.DocType(doctype), ["A"], COVORO_FINAL, since, None).get_sql()
+			for part in ("E-Invoice Success Log", "`creation`>=", "`posting_date`<", "DISTINCT"):
+				self.assertIn(part, sql)
+
+	def test_dated_and_late_invoices_share_one_batch(self):
+		dated, late = pending(status_sync.SYNC_BATCH_SIZE), [frappe._dict(name="A-LATE")]
+		query = patch.object(status_sync, "_open_invoices")
+		with query as open_invoices, patch.object(status_sync, "_sent_late") as sent_late:
+			sent_late.return_value.run.return_value = late
+			open_invoices.return_value.where.return_value.run.return_value = dated
+			rows = status_sync._needs_work("Purchase Invoice", ["A"], COVORO_FINAL, "2027-01-01")
+		self.assertEqual(len(rows), status_sync.SYNC_BATCH_SIZE)
+		self.assertEqual(rows[0].name, "A-LATE")
+
+	def test_each_run_starts_the_senders_of_waiting_charges(self):
+		with (
+			patch.object(status_sync, "start_senders") as start,
+			patch.object(status_sync, "_companies_by_settings", return_value={}),
+		):
+			status_sync.sync_pending_invoices()
+		start.assert_called_once()
+
 
 def run():
 	"""bench execute entry point; returns True when every test passes."""

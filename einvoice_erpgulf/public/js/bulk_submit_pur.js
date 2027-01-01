@@ -30,7 +30,7 @@ extend_listview_event("Purchase Invoice", "onload", function (listview) {
             const selected = listview.get_checked_items();
 
             if (!selected.length) {
-                frappe.msgprint(__('Please select at least one Sales Invoice.'));
+                frappe.msgprint(__('Please select at least one Purchase Invoice.'));
                 return;
             }
 
@@ -63,6 +63,10 @@ extend_listview_event("Purchase Invoice", "onload", function (listview) {
                     //     msg += "<b>Submitted Successfully:</b><br>" +
                     //         r.message.success.join("<br>") + "<br><br>";
                     // }
+
+                    if (r.message.queued && r.message.queued.length) {
+                        msg += __("{0} invoices are sent in the background. Refresh the list in a few minutes.", [r.message.queued.length]) + "<br><br>";
+                    }
 
                     if (r.message.skipped && r.message.skipped.length) {
                         msg += "<b>Skipped (Already Submitted):</b><br>" +

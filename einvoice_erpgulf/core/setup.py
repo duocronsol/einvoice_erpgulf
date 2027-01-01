@@ -13,6 +13,7 @@ import os
 
 import frappe
 
+from einvoice_erpgulf.core.invoice_roles import DEBIT_NOTE
 from einvoice_erpgulf.core.registry import _countries, get_profile_for_country, sync_provider_options
 from einvoice_erpgulf.countries.ae.tax_templates import fill_vat_categories
 
@@ -66,6 +67,18 @@ def sync_country_fields(countries=None):
 	frappe.clear_cache()
 
 
+def install_debit_note_field():
+	"""The transaction type on Debit Note, a DocType of the customer's own app.
+	True when this site has the DocType."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	if not frappe.db.exists("DocType", DEBIT_NOTE):
+		return False
+	path = frappe.get_app_path("einvoice_erpgulf", "countries", "ae", "fixtures", "debit_note.json")
+	create_custom_fields(frappe.get_file_json(path), update=True)
+	return True
+
+
 @frappe.whitelist()
 def install_country_fields():
 	"""Button / bench execute entry point: install fields for every country in use."""
@@ -100,6 +113,7 @@ def after_migrate():
 	anchor_company_tab()
 	anchor_sales_invoice_section()
 	sync_country_fields()
+	install_debit_note_field()
 	sync_provider_options()
 	fill_vat_categories()
 

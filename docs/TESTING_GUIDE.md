@@ -108,6 +108,7 @@ Tested in the Covoro sandbox on 2026-12-23.
 | Export | Shipping address outside the UAE | 380 |
 | Foreign currency | Exchange rate on the invoice | 380 |
 | Self-billed | Supplier address, and the supplier's Bank Account with IBAN | 389, or 261 for the credit note |
+| Charge to a supplier (Debit Note with Output VAT) | Is Return, Debit Note, a complete supplier and supplier address, item type and code | 380 from your company to the supplier, or 480 inside the VAT group |
 
 An invoice whose net total, VAT or grand total differs from its e-invoice is not sent.
 
@@ -127,6 +128,10 @@ An invoice whose net total, VAT or grand total differs from its e-invoice is not
 | 6.1 | Self-billed invoice | Supplier Gulf Supplies, item Laptop, VAT Category S, *Payment Means Codes* = 30, (Flick: tick *Submit To FTA*) → Submit | *E-Invoice Response* 200/201; statuses and Document ID filled; type 389 in the ASP portal |
 | 6.2 | Flick without Submit To FTA | Flick only: leave *Submit To FTA* unticked | "Submit to FTA not Enabled" message; invoice status *Not Submitted* |
 | 6.3 | Debit note | *Create → Return / Debit Note* on 6.1 → Submit | Accepted as self-billed credit note (396) |
+| 6.3a | Charge to a supplier | Covoro: Purchase Invoice with *Is Return* on and a *Debit Note* that has *Output VAT* on → Submit, wait a minute, reload | *Success*. Type 380, your company is the seller, the supplier is the buyer, positive amounts |
+| 6.3b | Not a charge | Repeat 6.3a three times: without *Is Return*, without *Debit Note*, and with a *Debit Note* that has *Output VAT* off | Submitted, not sent, no reason on the form |
+| 6.3c | Missing data | Repeat 6.3a with a supplier that has no address. Then add the address and press *Send Invoice* | First: submitted, *Not Submitted*, and the reason at the top of the form. Then: *Success* |
+| 6.3d | Before the start date | Set *E-Invoicing Start Date* to tomorrow and repeat 6.3a | Submitted, not sent, and the reason names both dates |
 | 6.4 | Incoming invoice arrives | Ask the ASP sandbox (or a partner sandbox) to send an invoice to your Peppol ID | A row in *E-Invoice Incoming Invoice* with status *Not Submitted* and the JSON attached; a webhook log row |
 | 6.5 | Import dialog, none | Purchase Invoice → New → *Get Items From → Get FTA Incoming Invoices* when there are no *Not Submitted* rows | "No FTA Incoming Invoices with status "Not Submitted" found." |
 | 6.6 | Import, nothing ticked | Same with rows present; click *Import Selected* without ticking | "Please select at least one invoice." |

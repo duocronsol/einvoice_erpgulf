@@ -17,6 +17,9 @@ class BaseAdapter:
     # True: a received invoice is linked to the Purchase Invoice that is
     # already here (core/incoming_match.py). False: it is imported as a draft.
     MATCHES_RECEIVED_INVOICES = False
+    # True: a Purchase Invoice that charges the supplier (core/invoice_roles.py)
+    # is sent as our tax invoice to the supplier.
+    SENDS_SUPPLIER_CHARGES = False
 
     def __init__(self, settings, profile=None):
         """settings: the active E-Invoice Provider Settings doc for one
@@ -33,24 +36,22 @@ class BaseAdapter:
     # ---- document building (for providers that take UBL XML) ----
     def build_ubl(self, doc, self_billing=False, supplier=None, customer=None):
         """UBL 2.1 Invoice / CreditNote bytes for ``doc`` per this company's
-        profile. Parties default to Company + Customer (sales) or Supplier +
-        Company (purchase); pass PartyInfo dicts to override."""
-        from einvoice_erpgulf.core.standards.ubl.builder import build_ubl, party_from_company, party_from_customer
+        profile. The parties come from core/invoice_roles.py; pass PartyInfo
+        dicts to override."""
+        from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
+        from einvoice_erpgulf.core.standards.ubl.builder import build_ubl
 
-        if doc.doctype == "Purchase Invoice":
-            supplier = supplier or party_from_customer(
-                doc.supplier, self.profile, doc.get("supplier_address"), doctype="Supplier"
-            )
-            customer = customer or party_from_company(
-                doc.company, self.profile, doc.get("billing_address"), self.settings.get("participant_id")
-            )
-            self_billing = True
-        else:
-            supplier = supplier or party_from_company(
-                doc.company, self.profile, doc.get("company_address"), self.settings.get("participant_id")
-            )
-            customer = customer or party_from_customer(doc.customer, self.profile, doc.get("customer_address"))
-        return build_ubl(doc, self.profile, supplier, customer, self_billing=self_billing)
+        roles = InvoiceRoles(doc)
+        supplier = supplier or self._party_info(roles.seller)
+        customer = customer or self._party_info(roles.buyer)
+        return build_ubl(doc, self.profile, supplier, customer, self_billing=self_billing or roles.self_billed)
+
+    def _party_info(self, party):
+        from einvoice_erpgulf.core.standards.ubl.builder import party_from_company, party_from_customer
+
+        if party.doctype == "Company":
+            return party_from_company(party.name, self.profile, party.address, self.settings.get("participant_id"))
+        return party_from_customer(party.name, self.profile, party.address, doctype=party.doctype)
 
     def _not_supported(self, feature):
         """Clear user-facing message for a method this adapter does not

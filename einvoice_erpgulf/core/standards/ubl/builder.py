@@ -328,6 +328,7 @@ from collections import OrderedDict
 import frappe
 
 from einvoice_erpgulf.core.invoice_lines import einvoice_lines
+from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
 
 NS = {
 	"inv": "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
@@ -356,7 +357,7 @@ def party_from_company(company_name, profile, address_name=None, endpoint_id=Non
 	"""PartyInfo for our own company (seller on a sales invoice)."""
 	company = frappe.get_doc("Company", company_name)
 	address = frappe.get_doc("Address", address_name) if address_name else None
-	tax_id = company.get("tax_id")
+	tax_id = (company.get("tax_id") or "").strip()  # a pasted number can end with a tab
 	filled = profile.company_endpoint_id(company_name)
 	if filled:
 		endpoint_id, scheme = filled, profile.endpoint_scheme
@@ -381,7 +382,7 @@ def party_from_customer(customer_name, profile, address_name=None, endpoint_id=N
 	doctype = doctype or ("Customer" if frappe.db.exists("Customer", customer_name) else "Supplier")
 	party = frappe.get_doc(doctype, customer_name)
 	address = frappe.get_doc("Address", address_name) if address_name else None
-	tax_id = party.get("tax_id")
+	tax_id = (party.get("tax_id") or "").strip()
 	stored = party.get("custom_peppol_id")
 	endpoint_id, scheme = profile.endpoint(stored) if stored else (endpoint_id or profile.endpoint_id_of(party), profile.endpoint_scheme)
 	return {
@@ -474,13 +475,15 @@ def line_tax(doc, item, profile):
 def _rate_of_actual_vat(doc, profile):
 	"""An integration may book VAT as an amount (charge type Actual), which has
 	no rate. The country's standard rate when the amount is exactly that share
-	of the net total, else 0."""
+	of the net total, else 0. Below 0.01 of VAT the amount may be 0.00."""
 	standard = getattr(profile, "standard_rate", None)
 	if not standard or any(row.get("item_tax_template") for row in doc.get("items") or []):
 		return 0.0
-	vat = sum(float(t.tax_amount or 0) for t in doc.get("taxes") or [] if t.charge_type == "Actual")
+	booked = [float(t.tax_amount or 0) for t in doc.get("taxes") or [] if t.charge_type == "Actual"]
+	vat = sum(booked)
 	expected = float(doc.net_total or 0) * standard / 100.0
-	return standard if vat and abs(vat - expected) <= 0.02 else 0.0
+	has_vat = vat or (booked and 0 < abs(expected) < 0.01)
+	return standard if has_vat and abs(vat - expected) <= 0.02 else 0.0
 
 
 def _exemption_reason(doc, category, rows):
@@ -513,7 +516,8 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 	dicts (seller and buyer in UBL terms; on a self-billed purchase invoice the
 	adapter passes them already swapped).
 	"""
-	is_credit = bool(doc.get("is_return"))
+	roles = InvoiceRoles(doc)
+	is_credit = roles.is_credit_note
 	root_prefix = "cn" if is_credit else "inv"
 	root_tag = "CreditNote" if is_credit else "Invoice"
 	root = ET.Element(_q(root_prefix, root_tag))
@@ -555,7 +559,7 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 	pm = _add(root, "cac", "PaymentMeans")
 	_add(pm, "cbc", "PaymentMeansCode", means_code)
 	# BR-61: a credit transfer needs the payee's account (IBAN)
-	if means_code in ("30", "58") and doc.doctype == "Sales Invoice":
+	if means_code in ("30", "58") and roles.seller.doctype == "Company":
 		iban = _company_iban(doc.company)
 		if iban:
 			acc = _add(pm, "cac", "PayeeFinancialAccount")
@@ -564,7 +568,7 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 		pt = _add(root, "cac", "PaymentTerms")
 		_add(pt, "cbc", "Note", doc.payment_terms_template)
 
-	sign = -1 if is_credit else 1
+	sign = -1 if doc.get("is_return") else 1  # a return has negative amounts, also when it is no credit note
 	m = profile.money
 
 	# lines and tax buckets

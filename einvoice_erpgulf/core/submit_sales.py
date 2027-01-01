@@ -10,7 +10,7 @@ from einvoice_erpgulf.core.attach import attach_document_xml as get_document_xml
 from einvoice_erpgulf.core.attach import attach_document_pdf as get_document_pdf
 from einvoice_erpgulf.core.validation import success_log
 from einvoice_erpgulf.core.permissions import load_invoice
-from einvoice_erpgulf.core.invoice_status import can_send, may_send
+from einvoice_erpgulf.core.invoice_status import can_send, may_send, sending
 
 def send_invoice_to_provider(doc, method=None):
     """ On Sales Invoice Submit and after JSON generation """
@@ -57,6 +57,11 @@ def generate_and_send_einvoice(doc, method=None):
         return
     if not EInvoiceCompany(doc.company).enabled:
         return  # e-invoicing is switched off for this company
+    with sending(doc):
+        _generate_and_send(doc, method)
+
+
+def _generate_and_send(doc, method):
     if not may_send(doc, method):
         return  # sent already, or it came in with its Document ID
 
@@ -114,7 +119,7 @@ def generate_and_send_einvoice(doc, method=None):
         if document_id:
             doc.db_set("custom_document_id", document_id)
         frappe.db.commit()
-        if status_code in (200, 201):
+        if status_code in (200, 201) or parsed.get("success"):
             success_log(
                 title="E-Invoice Submitted Successfully",
                 document_id=document_id,

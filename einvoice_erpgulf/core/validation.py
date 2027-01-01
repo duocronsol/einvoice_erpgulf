@@ -3,6 +3,9 @@ import frappe
 from frappe import _
 from einvoice_erpgulf.core.registry import adapter_class, assert_provider_registered, get_profile_for_country
 from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany, validate_use_parent
+from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
+from einvoice_erpgulf.core.invoice_status import refuse_while_sending
+from einvoice_erpgulf.core.party_address import missing_fields
 
 def validate_company_provider(doc, method=None):
     """Company.validate: the chosen provider must have an adapter registered
@@ -20,6 +23,7 @@ def block_cancel_if_reported(doc, method=None):
     """before_cancel on Sales / Purchase Invoice: an invoice that reached the
     tax authority (or is on its way) cannot be cancelled in ERPNext; the only valid
     reversal is a credit / debit note that is itself reported."""
+    refuse_while_sending(doc)
     reporting = (doc.get("custom_reporting_status") or "").strip().lower()
     einvoice = (doc.get("custom_einvoice_status") or "").strip().lower()
 
@@ -72,7 +76,8 @@ def validate_accredited_service_provider(doc, method=None):
 def sent_on_submit(doc):
     """False for a Purchase Invoice whose provider sends it only by the Send Invoice
     button (self-billing). Most purchase invoices are then never sent, so
-    their supplier needs no complete address."""
+    their supplier needs no complete address. A supplier charge of that provider
+    goes after the submit, and its data is checked there (core/supplier_charge.py)."""
     if doc.doctype != "Purchase Invoice":
         return True
     return bool(getattr(adapter_class(doc.company), "AUTO_SEND_PURCHASE_ON_SUBMIT", True))
@@ -85,20 +90,13 @@ def check_document(doc):
     validate_party_address(doc)
 
 
-def get_address_required_fields():
-    return [
-        ("address_line1", _("Address Line 1")),
-        ("city", _("City")),
-        ("pincode", _("Postal Code")),
-        ("country", _("Country")),
-        ("email_id", _("Email Address")),
-        ("phone", _("Phone")),
-    ]
-
 def validate_party_address(doc):
     """Customer (Sales) / Supplier (Purchase) address must have every field
     e-invoicing needs. Lists all missing fields in one message."""
-    if doc.doctype == "Sales Invoice":
+    roles = InvoiceRoles(doc)
+    if roles.is_supplier_charge:
+        party_type, party, address_name = roles.buyer
+    elif doc.doctype == "Sales Invoice":
         party_type, party = "Customer", doc.customer
         address_name = doc.get("customer_address") or frappe.db.get_value(
             "Customer", party, "customer_primary_address"
@@ -117,19 +115,11 @@ def validate_party_address(doc):
             title=_("Address Required"),
         )
 
-    address = frappe.get_doc("Address", address_name)
-    missing = [label for field, label in get_address_required_fields() if not (address.get(field) or "").strip()]
-
-    # Emirate only for UAE addresses
-    if (address.country or "").strip().lower() in ("united arab emirates", "uae") and not (
-        address.get("emirate") or ""
-    ).strip():
-        missing.append(_("Emirate"))
-
+    missing = missing_fields(address_name)
     if missing:
         frappe.throw(
             _("Please fill these fields in {0} Address <b>{1}</b>:<br><br>• {2}").format(
-                party_type, address.name, "<br>• ".join(missing)
+                party_type, address_name, "<br>• ".join(missing)
             ),
             title=_("Address Details Missing"),
         )

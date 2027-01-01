@@ -1,7 +1,7 @@
 {
  "app": "einvoice_erpgulf",
  "charts": [],
- "content": "[{\"id\": \"einv000001\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Failed / Rejected\", \"col\": 3}}, {\"id\": \"einv000002\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Awaiting FTA Status\", \"col\": 3}}, {\"id\": \"einv000003\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Not Submitted\", \"col\": 3}}, {\"id\": \"einv000004\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Reported This Month\", \"col\": 3}}, {\"id\": \"einv000005\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"einv000006\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Shortcuts</b></span>\", \"col\": 12}}, {\"id\": \"einv000007\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Provider Settings\", \"col\": 3}}, {\"id\": \"einv000008\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dashboard\", \"col\": 3}}, {\"id\": \"einv000009\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Failed Sales Invoices\", \"col\": 3}}, {\"id\": \"einv000010\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Incoming Invoices\", \"col\": 3}}, {\"id\": \"einv000011\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"einv000012\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Reports and Masters</b></span>\", \"col\": 12}}, {\"id\": \"einv000013\", \"type\": \"card\", \"data\": {\"card_name\": \"Invoices\", \"col\": 3}}, {\"id\": \"einv000014\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 3}}, {\"id\": \"einv000015\", \"type\": \"card\", \"data\": {\"card_name\": \"Logs\", \"col\": 3}}, {\"id\": \"einv000016\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup & Masters\", \"col\": 3}}]",
+ "content": "[{\"id\": \"einv000001\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Failed / Rejected\", \"col\": 3}}, {\"id\": \"einv000002\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Awaiting FTA Status\", \"col\": 3}}, {\"id\": \"einv000003\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Not Submitted\", \"col\": 3}}, {\"id\": \"einv000017\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Debit Notes Not Sent\", \"col\": 3}}, {\"id\": \"einv000004\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Reported This Month\", \"col\": 3}}, {\"id\": \"einv000005\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"einv000006\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Shortcuts</b></span>\", \"col\": 12}}, {\"id\": \"einv000007\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Provider Settings\", \"col\": 3}}, {\"id\": \"einv000008\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dashboard\", \"col\": 3}}, {\"id\": \"einv000009\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Failed Sales Invoices\", \"col\": 3}}, {\"id\": \"einv000010\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Incoming Invoices\", \"col\": 3}}, {\"id\": \"einv000011\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"einv000012\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Reports and Masters</b></span>\", \"col\": 12}}, {\"id\": \"einv000013\", \"type\": \"card\", \"data\": {\"card_name\": \"Invoices\", \"col\": 3}}, {\"id\": \"einv000014\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 3}}, {\"id\": \"einv000015\", \"type\": \"card\", \"data\": {\"card_name\": \"Logs\", \"col\": 3}}, {\"id\": \"einv000016\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup & Masters\", \"col\": 3}}]",
  "creation": "2026-04-12 18:09:21.611339",
  "custom_blocks": [],
  "docstatus": 0,
@@ -202,7 +202,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-29 12:00:00.000000",
+ "modified": "2027-01-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "E-Invoice",
  "name": "E-Invoice",
@@ -218,6 +218,10 @@
   {
    "label": "Not Submitted",
    "number_card_name": "E-Invoice Not Submitted"
+  },
+  {
+   "label": "Debit Notes Not Sent",
+   "number_card_name": "E-Invoice Debit Notes Not Submitted"
   },
   {
    "label": "Reported This Month",

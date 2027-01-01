@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils import flt
 
 from einvoice_erpgulf.core.codes import split_code
+from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
 from einvoice_erpgulf.countries.ae.pint_ae import NS, el, insert_after
 
 AED = "AED"
@@ -36,7 +37,7 @@ def apply_transaction_details(root, doc):
 	_apply_beneficiary(root, doc, flags)
 	_apply_buyer_endpoint(root, doc, flags)
 	_check_preceding_invoice(root, doc)
-	if doc.get("is_return") or flags[DEEMED] == "1":
+	if InvoiceRoles(doc).is_credit_note or flags[DEEMED] == "1":
 		_remove_payment_details(root)
 	if flags[AGENT] == "1":
 		_fail(_("Disclosed agent billing needs the Principal ID, which ERPNext does not hold yet."))
@@ -169,14 +170,14 @@ def _apply_buyer_endpoint(root, doc, flags):
 		return
 	if flags[EXPORT] != "1":
 		_fail(_("Set the Tax ID (TRN) or the Peppol ID of the buyer {0}: Covoro needs an electronic address.").format(
-			doc.company if doc.doctype == "Purchase Invoice" else doc.customer
+			InvoiceRoles(doc).buyer.name
 		))
 	party.insert(0, el("cbc", "EndpointID", EXPORT_ENDPOINT, schemeID="0235"))
 
 
 def _check_preceding_invoice(root, doc):
 	"""A credit note names the invoice it corrects, with its date."""
-	if not doc.get("is_return"):
+	if not InvoiceRoles(doc).is_credit_note:
 		return
 	if split_code(doc.get("custom_credit_note_reason_code"))[0] == VOLUME_DISCOUNT:
 		return
