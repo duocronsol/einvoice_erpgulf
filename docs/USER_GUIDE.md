@@ -58,7 +58,7 @@ The e-invoice buttons and the status ribbon show only on invoices of companies w
 | --- | --- |
 | Company, Provider | Provider must be exactly the name chosen on Company. |
 | Enabled | Tick. Submissions use the enabled row for the company. |
-| E-Invoicing Start Date | The go-live date. The *Not Submitted* counter on the workspace leaves out older invoices. Empty: it counts all invoices. |
+| E-Invoicing Start Date | The go-live date. The *Not Submitted* counter on the workspace leaves out older invoices. Empty: it counts all invoices. A charge to a supplier (section 3.4) that is dated before it is not sent. |
 | Auth Type | As your ASP's onboarding notes say (`oauth2` for the three current ASPs). |
 | Client ID / Client Secret | From the ASP's portal. Copy without trailing spaces; a trailing space produces a 401 with an empty body. |
 | Participant ID | Your Peppol ID as registered with the ASP (`0235:` + 10-digit TIN, or the TIN alone). |
@@ -206,7 +206,7 @@ Covoro takes PDF, PNG, JPG, CSV, XLSX and XML files. Other files are not sent, a
 
 ### 3.1 Self-billed invoices
 
-A Purchase Invoice is sent only for **self-billing**: your company, the buyer, issues the invoice for the supplier. The fields, buttons and statuses are the same as on the Sales Invoice (section 2), with these differences:
+This section is about **self-billing**: your company, the buyer, issues the invoice for the supplier. For a charge that your company makes to the supplier, see section 3.4. The fields, buttons and statuses are the same as on the Sales Invoice (section 2), with these differences:
 
 - *Payment Means Codes* is on the invoice itself (header level).
 - A purchase return is sent as a self-billed credit note.
@@ -233,6 +233,48 @@ When a supplier's ASP delivers an invoice to your Peppol ID, your ASP pushes it 
 To turn them into Purchase Invoices: open **Purchase Invoice → New**, *Get Items From → Get FTA Incoming Invoices*. The dialog **FTA Incoming Invoices – Not Submitted** lists each document ID; tick the ones to import and click **Import Selected**. For every selected record a *draft* Purchase Invoice is created with the supplier (matched by Tax ID, then by name; the import fails with "Supplier not found" if neither matches, so create the supplier first), the lines and the VAT, and the incoming record moves to *Submitted*. The **Import Complete** dialog links to the new drafts. Review each draft, especially the expense accounts and tax template, before submitting it.
 
 **Match & Approve** on a Purchase Invoice looks up the invoice's *Document ID* in E-Invoice Incoming Invoice and shows a green headline when the record exists. It is a convenience check that the invoice came through the FTA channel, not an FTA approval.
+
+### 3.4 Charges to suppliers: debit notes with Output VAT (Covoro)
+
+A rebate, shelf rent or listing fee is a sale from your company to the supplier. ERPNext books it as a Purchase Invoice with *Is Return*. The app sends it as a normal tax invoice: your company is the seller, the supplier is the buyer, and the amounts are positive.
+
+The app sends a Purchase Invoice in this way only when all three are true:
+
+1. *Is Return* is on.
+2. *Debit Note* has a value.
+3. That Debit Note record has *Output VAT* on.
+
+**Set up**
+
+1. Open each **Debit Note** record and check *Output VAT*.
+2. Select *E-Invoice Transaction Type* on the record. Empty means Standard invoice.
+3. Fill the supplier and its address: Tax ID, TIN Number (in a VAT group), Legal Registration Identifier Type with its number and authority, street, city, emirate, postal code, country, email and phone.
+4. Fill *Item Type Codes* and the HS or SAC code on the items that these invoices use.
+5. Check *E-Invoicing Start Date* on E-Invoice Provider Settings. Charges with an earlier date are not sent.
+
+**What ERPNext fills in on save**
+
+| Field | Value |
+| --- | --- |
+| Invoice Transaction Type Code | From the Debit Note record |
+| From Date, To Date, Frequency Billing Code List | The month of the posting date, MTH. Only for Summary and Continuous. |
+| Payment Means Codes | 1 - Instrument not defined |
+| VAT Category | O - Not subject to VAT, when the supplier is in the same VAT group. Covoro refuses a Summary invoice without VAT, so the type is then Standard. |
+
+ERPNext does not change a value that you or an integration entered.
+
+**What happens on submit**
+
+1. The invoice is submitted. *Submit Response* shows "Waiting to be sent."
+2. Background jobs send the waiting invoices, the oldest first. Covoro needs about 8 seconds for each one, so a large batch takes some hours.
+3. When data is missing, the invoice stays *Not Submitted*. The form shows the reason at the top.
+4. Correct the data, then press *E-Invoice > Send Invoice*.
+
+The supplier can have more than one address. ERPNext compares the address on the invoice, the supplier's primary address and the default address, and uses the one with the least missing data. So you can add a complete primary address after the submit.
+
+To send many after a correction, open the **E-Invoice** workspace and click *Debit Notes Not Sent*. It shows the charges of the last 60 days. Select the invoices, then press *Actions > Send E-Invoices*.
+
+A sent invoice cannot be cancelled in ERPNext. Ask your tax advisor how to correct a wrong charge that the supplier already received.
 
 ---
 
@@ -274,6 +316,8 @@ For support, send the invoice name, its *Submit Response* or *Document Status Re
 | … is not supported by {provider} | The button you pressed is not offered by this ASP (e.g. PDF download) | Nothing to fix; use the ASP portal for that document |
 | Covoro does not accept Payment Means Code … | The code is not in Covoro's list (31, 42, 48 and 58 are refused) | Set 1, 10, 20, 21, 30, 49, 54, 55 or 68 on the Mode of Payment |
 | These files were not sent with the e-invoice … | The file type is not one Covoro takes | Save the file as PDF. The invoice itself was sent. |
+| Not sent: … | A charge to a supplier misses data, or is dated before the start date | Correct what the message names, then press *Send Invoice* |
+| … is being sent now | Another user, or a background job, sends this invoice | Wait a minute, then reload the page |
 | Failed to fetch document XML/PDF: XML not generated for document … | Documents are produced after reporting; not ready yet | Wait for the scheduler or try again later |
 
 If a status seems stuck at *pending* for more than an hour: open the invoice and press *Get Document Status*. If the dialog shows an error, check Error Log and the ASP portal, and confirm that the webhook URL is reachable from the internet (test from a phone on mobile data, not from the office network).

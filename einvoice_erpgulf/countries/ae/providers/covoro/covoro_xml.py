@@ -27,6 +27,7 @@ from frappe import _
 from lxml import etree
 
 from einvoice_erpgulf.core.codes import split_code
+from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
 from einvoice_erpgulf.countries.ae import pint_ae
 from einvoice_erpgulf.countries.ae.pint_ae import NS, el
 from einvoice_erpgulf.countries.ae.providers.covoro.covoro_document import (
@@ -95,7 +96,7 @@ def build_covoro_xml(adapter, doc):
 
 def check_own_tin(root, doc, login_tin):
 	"""Our company on the document must be the one that logs in at Covoro."""
-	role = "AccountingCustomerParty" if doc.doctype == "Purchase Invoice" else "AccountingSupplierParty"
+	role = "AccountingCustomerParty" if InvoiceRoles(doc).self_billed else "AccountingSupplierParty"
 	tin = root.findtext(f"cac:{role}/cac:Party/cbc:EndpointID", namespaces=NS)
 	if tin != login_tin:
 		frappe.throw(
@@ -120,12 +121,12 @@ def check_parties_and_payment(root, doc):
 		)
 	elif means in BANK_TRANSFER_CODES and root.find("cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID", NS) is None:
 		problems.append(
-			_("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for {1} and tick Is Company Account.").format(
-				means, doc.company
-			)
-			if doc.doctype == "Sales Invoice"
-			else _("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for supplier {1}.").format(
+			_("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for supplier {1}.").format(
 				means, doc.supplier
+			)
+			if InvoiceRoles(doc).self_billed
+			else _("Payment means {0} is a bank transfer, so Covoro needs the IBAN: add a Bank Account with IBAN for {1} and tick Is Company Account.").format(
+				means, doc.company
 			)
 		)
 	if problems:
@@ -134,12 +135,12 @@ def check_parties_and_payment(root, doc):
 
 def _missing_authorities(root, doc):
 	"""Parties registered by trade licence (TL) without the issuing authority."""
-	if doc.doctype == "Purchase Invoice":  # self-billed: the supplier sells
-		parties = (("Supplier", doc.supplier), ("Company", doc.company))
-	else:
-		parties = (("Company", doc.company), ("Customer", doc.customer))
+	roles = InvoiceRoles(doc)
 	out = []
-	for (doctype, name), role in zip(parties, ("AccountingSupplierParty", "AccountingCustomerParty")):
+	for (doctype, name, _address), role in (
+		(roles.seller, "AccountingSupplierParty"),
+		(roles.buyer, "AccountingCustomerParty"),
+	):
 		party = root.find(f"cac:{role}/cac:Party", NS)
 		registration = party.find("cac:PartyLegalEntity/cbc:CompanyID", NS) if party is not None else None
 		if registration is None or registration.get("schemeAgencyID") != "TL" or registration.get("schemeAgencyName"):
@@ -153,8 +154,8 @@ def _missing_authorities(root, doc):
 
 
 def credit_note_reason(doc):
-	"""Credit note reason code (Master A9) for a return, else None."""
-	if not doc.get("is_return"):
+	"""Credit note reason code (Master A9) for a credit note, else None."""
+	if not InvoiceRoles(doc).is_credit_note:
 		return None
 	code = split_code(doc.get("custom_credit_note_reason_code"))[0]
 	if not code:

@@ -161,6 +161,8 @@ doc_events = {
     },
     "Purchase Invoice": {
         "before_insert": "einvoice_erpgulf.core.invoice_status.reset_on_amend",
+        "validate": "einvoice_erpgulf.core.supplier_charge.fill_on_save",
+        "onload": "einvoice_erpgulf.core.supplier_charge.tell_form",
         "on_submit": "einvoice_erpgulf.core.send_purchase.generate_and_send_einvoice",
         "before_submit": "einvoice_erpgulf.core.validation.validate_accredited_service_provider",
         "before_cancel": "einvoice_erpgulf.core.validation.block_cancel_if_reported",

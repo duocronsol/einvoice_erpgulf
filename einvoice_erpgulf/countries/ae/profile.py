@@ -205,6 +205,11 @@ class AeProfile(PintProfile):
 			)
 		check_branch_tin(doc.company)
 
+	def complete_supplier_charge(self, doc):
+		from einvoice_erpgulf.countries.ae.supplier_charge import complete
+
+		return complete(doc)
+
 	# PINT-AE transaction type flags (BTAE-02) are read off the invoice
 	transaction_type_pattern = staticmethod(lambda doc: transaction_type_pattern(doc))
 	transaction_type_flags = staticmethod(lambda doc: transaction_type_flags(doc))

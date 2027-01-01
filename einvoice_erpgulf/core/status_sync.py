@@ -5,6 +5,7 @@ import frappe
 from einvoice_erpgulf.core.provider_settings import get_active_provider_settings
 from einvoice_erpgulf.core.registry import get_adapter
 from einvoice_erpgulf.core.einvoice_company import EInvoiceCompany
+from einvoice_erpgulf.core.supplier_charge import start_senders
 
 INVOICE_DOCTYPES = ("Sales Invoice", "Purchase Invoice")
 DEFAULT_FINAL_STATUSES = ("reported", "delivered", "rejected", "failed")
@@ -82,12 +83,13 @@ def refresh_invoice_status(doctype, invoice_name):
 
 def sync_pending_invoices():
     """Scheduled every 5 minutes (hooks.py). For each Provider Settings row:
-    the submitted invoices of the last SYNC_LOOKBACK_DAYS days that still need
-    work, SYNC_BATCH_SIZE at a time.
+    the submitted invoices dated or sent in the last SYNC_LOOKBACK_DAYS days that
+    still need work, SYNC_BATCH_SIZE at a time.
 
     Invoices that need no work are not selected. They used to fill the batch:
     Covoro never gives a PDF, so every delivered invoice matched "PDF not set",
     and once 50 of them existed no pending invoice was checked any more."""
+    start_senders()  # supplier charges still waiting, for example after a restart
     since = frappe.utils.add_days(frappe.utils.nowdate(), -SYNC_LOOKBACK_DAYS)
     for settings_name, companies in _companies_by_settings().items():
         try:
@@ -138,6 +140,27 @@ def _needs_work(doctype, companies, final, since, after=None):
     """Sent invoices whose status is not final, and final "reported" ones that
     still miss their XML or PDF (only where "reported" is final)."""
     inv = frappe.qb.DocType(doctype)
+    rows = _open_invoices(inv, companies, final, after).where(inv.posting_date >= since).run(as_dict=True)
+    rows += _sent_late(inv, companies, final, since, after).run(as_dict=True)
+    return sorted(rows, key=lambda row: row.name)[:SYNC_BATCH_SIZE]
+
+
+def _sent_late(inv, companies, final, since, after):
+    """Older invoices that were sent in the last days: a rebate is booked weeks
+    after its date, and a refused invoice is sent again after a correction. The
+    log finds them without reading the large invoice table."""
+    log = frappe.qb.DocType("E-Invoice Success Log")
+    return (
+        _open_invoices(inv, companies, final, after)
+        .join(log)
+        .on(log.invoice_number == inv.name)
+        .where(log.creation >= since)
+        .where(inv.posting_date < since)
+        .distinct()
+    )
+
+
+def _open_invoices(inv, companies, final, after):
     status = inv.custom_reporting_status
     needs_status = _unset(status) | status.notin(final)
     if "reported" in final:
@@ -151,14 +174,13 @@ def _needs_work(doctype, companies, final, since, after=None):
         .where(inv.company.isin(companies))
         # custom_document_id defaults to "Not Submitted": that is not a sent invoice.
         .where(inv.custom_document_id.notin(["", NOT_SUBMITTED]))
-        .where(inv.posting_date >= since)
         .where(needs_status)
         .orderby(inv.name)
         .limit(SYNC_BATCH_SIZE)
     )
     if after:
         query = query.where(inv.name > after)
-    return query.run(as_dict=True)
+    return query
 
 
 def _unset(field):

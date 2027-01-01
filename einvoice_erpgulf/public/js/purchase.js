@@ -1,3 +1,24 @@
+// core/invoice_roles.py decides if this invoice is our sale to the supplier.
+function einvoice_send_question(frm) {
+    if ((frm.doc.__onload || {}).einvoice_supplier_charge) {
+        return __("This sends a tax invoice to the supplier {0} and to the FTA. Continue?", [
+            frappe.utils.escape_html(frm.doc.supplier_name || frm.doc.supplier),
+        ]);
+    }
+    return __("This sends the invoice to the FTA as a self-billed invoice. Continue?");
+}
+
+// Why the e-invoice was not sent. An answer of the provider is JSON and is not shown here.
+function einvoice_show_reason(frm) {
+    const reason = (frm.doc.custom_submit_response || "").trim();
+    if (frm.doc.docstatus !== 1 || frm.doc.custom_einvoice_status !== "Not Submitted" || !reason || "{[".includes(reason[0])) {
+        return;
+    }
+    const text = frappe.utils.escape_html(reason).replace(/\n+/g, "<br>");
+    const color = reason === "Waiting to be sent." ? "blue" : "yellow"; // core/supplier_charge.py
+    frm.dashboard.add_comment(`<b>${__("E-Invoice")}</b>: ${__(text)}`, color, true);
+}
+
 frappe.ui.form.on("Purchase Invoice", {
     refresh(frm) {
         if (!einvoice_applies(frm)) {
@@ -5,6 +26,7 @@ frappe.ui.form.on("Purchase Invoice", {
         }
 
         frm.clear_custom_buttons();
+        einvoice_show_reason(frm);
 
         if (
             frm.doc.docstatus === 1 &&
@@ -18,7 +40,7 @@ frappe.ui.form.on("Purchase Invoice", {
                 __("Send Invoice"),
                 () => {
                     frappe.confirm(
-                        __("This sends the invoice to the FTA as a self-billed invoice. Continue?"),
+                        einvoice_send_question(frm),
                         () => {
                             frm.call({
                                 method: "einvoice_erpgulf.core.send_purchase.send_einvoice",
@@ -32,6 +54,9 @@ frappe.ui.form.on("Purchase Invoice", {
                                         frappe.msgprint(__("E-Invoice processed successfully"));
                                         frm.reload_doc();
                                     }
+                                },
+                                error() {
+                                    frm.reload_doc(); // the reason is saved on the invoice
                                 }
                             });
                         }

@@ -143,6 +143,11 @@ class BaseProfile:
 		"""Country rules checked before an invoice is sent. Default: none."""
 		return None
 
+	def complete_supplier_charge(self, doc):
+		"""Fill the country's e-invoice fields on a supplier charge
+		(core/invoice_roles.py). Returns {field: value} of the changed fields."""
+		return {}
+
 	def ui_labels(self):
 		return {
 			"country": self.country_code,

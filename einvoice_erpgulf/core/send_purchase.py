@@ -10,7 +10,9 @@ from einvoice_erpgulf.core.attach import attach_document_xml as get_document_xml
 from einvoice_erpgulf.core.attach import attach_document_pdf as get_document_pdf
 from einvoice_erpgulf.core.validation import check_document, sent_on_submit, success_log
 from einvoice_erpgulf.core.permissions import load_invoice
-from einvoice_erpgulf.core.invoice_status import can_send, may_send
+from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
+from einvoice_erpgulf.core.invoice_status import can_send, may_send, sending
+from einvoice_erpgulf.core.supplier_charge import check_before_send, save_reason, send_later, submit_or_queue
 
 def send_invoice_to_provider(doc, method=None):
     """On Purchase Invoice Submit and after JSON generation, send it"""
@@ -57,9 +59,19 @@ def generate_and_send_einvoice(doc, method=None):
         return
     if not EInvoiceCompany(doc.company).enabled:
         return  # e-invoicing is switched off for this company
+    is_supplier_charge = InvoiceRoles(doc).is_supplier_charge
+    if is_supplier_charge and method == "on_submit":
+        return send_later(doc)
+    with sending(doc):
+        _generate_and_send(doc, method, is_supplier_charge)
+
+
+def _generate_and_send(doc, method, is_supplier_charge):
     if not may_send(doc, method):
         return  # sent already, or it came in with its Document ID
-    if not sent_on_submit(doc):
+    if is_supplier_charge:
+        check_before_send(doc)
+    elif not sent_on_submit(doc):
         if method == "on_submit":
             return  # this provider sends purchase invoices only by the Send Invoice button
         check_document(doc)
@@ -119,7 +131,7 @@ def generate_and_send_einvoice(doc, method=None):
         if document_id:
             doc.db_set("custom_document_id", document_id)
         frappe.db.commit()
-        if status_code in (200, 201):
+        if status_code in (200, 201) or parsed.get("success"):
             success_log(
                 title="E-Invoice Submitted Successfully",
                 document_id=document_id,
@@ -133,7 +145,9 @@ def generate_and_send_einvoice(doc, method=None):
 
     except Exception as e:
         frappe.log_error(frappe.get_traceback(), "E-Invoice Submit Error")
-        
+        if can_send(doc.get("custom_einvoice_status"), doc.get("custom_reporting_status")):
+            save_reason(doc, e)
+
         frappe.msgprint(
             _("E-Invoice processing failed: {0}").format(str(e))
         )
@@ -155,6 +169,7 @@ def bulk_send_invoices(invoices: list | str):
         invoices = frappe.parse_json(invoices)
 
     success = []
+    queued = []
     skipped = []
     failed = []
 
@@ -167,6 +182,12 @@ def bulk_send_invoices(invoices: list | str):
             # Skip invoices the provider accepted, or that came in with a Document ID
             if not can_send(doc.custom_einvoice_status, doc.custom_reporting_status):
                 skipped.append(invoice)
+                continue
+
+            # Supplier charges go in the background (core/supplier_charge.py)
+            if einvoice_enabled and doc.docstatus < 2 and InvoiceRoles(doc).is_supplier_charge:
+                submit_or_queue(doc)
+                queued.append(invoice)
                 continue
 
             # Draft -> submit; the on_submit hook sends it
@@ -190,6 +211,7 @@ def bulk_send_invoices(invoices: list | str):
 
     return {
         "success": success,
+        "queued": queued,
         "skipped": skipped,
         "failed": failed
     }

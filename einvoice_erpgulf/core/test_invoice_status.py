@@ -75,19 +75,25 @@ class TestSendOnce(unittest.TestCase):
 
 	def test_status_is_read_under_a_row_lock(self):
 		doc = frappe._dict(doctype="Sales Invoice", name="SINV-T-1")
-		with patch.object(frappe.db, "get_value", return_value=("Not Submitted", None)) as get_value:
+		with patch.object(frappe.db, "get_value", return_value=(1, "Not Submitted", None)) as get_value:
 			self.assertTrue(may_send(doc))
 		self.assertTrue(get_value.call_args.kwargs.get("for_update"))
 
 	def test_submit_skips_a_sent_invoice_quietly(self):
 		doc = frappe._dict(doctype="Purchase Invoice", name="PINV-T-1")
-		with patch.object(frappe.db, "get_value", return_value=("Success", "Delivered")):
+		with patch.object(frappe.db, "get_value", return_value=(1, "Success", "Delivered")):
 			self.assertFalse(may_send(doc, "on_submit"))
 
 	def test_button_on_an_accepted_invoice_is_refused(self):
 		doc = frappe._dict(doctype="Sales Invoice", name="SINV-T-2")
-		with patch.object(frappe.db, "get_value", return_value=("Success", "pending")):
+		with patch.object(frappe.db, "get_value", return_value=(1, "Success", "pending")):
 			with self.assertRaisesRegex(frappe.ValidationError, "already sent"):
+				may_send(doc)
+
+	def test_a_cancelled_invoice_is_not_sent(self):
+		doc = frappe._dict(doctype="Purchase Invoice", name="PINV-T-4", docstatus=1)  # read before the cancel
+		with patch.object(frappe.db, "get_value", return_value=(2, "Not Submitted", None)):
+			with self.assertRaisesRegex(frappe.ValidationError, "not submitted"):
 				may_send(doc)
 
 	def test_refused_send_never_calls_the_provider(self):
@@ -97,7 +103,7 @@ class TestSendOnce(unittest.TestCase):
 		with (
 			patch.object(submit_sales, "EInvoiceCompany", return_value=frappe._dict(enabled=True)),
 			patch.object(submit_sales, "get_active_provider_settings") as settings,
-			patch.object(frappe.db, "get_value", return_value=("Success", "delivered")),
+			patch.object(frappe.db, "get_value", return_value=(1, "Success", "delivered")),
 		):
 			with self.assertRaises(frappe.ValidationError):
 				submit_sales.generate_and_send_einvoice(doc)

@@ -1,0 +1,14 @@
+{
+ "Debit Note": [
+  {
+   "fieldname": "custom_einvoice_transaction_type",
+   "fieldtype": "Select",
+   "label": "E-Invoice Transaction Type",
+   "insert_after": "output_vat",
+   "depends_on": "eval:doc.output_vat",
+   "description": "The Purchase Invoice gets this Invoice Transaction Type Code. Summary and Continuous also get the month of the posting date as the invoicing period. Empty = Standard invoice.",
+   "options": "\nXXXXXXXX : Standard invoice\n1XXXXXX : Free trade zone transaction\nX1XXXXX : Deemed supply transaction\n11XXXXXX : Free trade zone + deemed supply\nXX1XXXX : Margin scheme transaction\nXXX1XXX : Summary tax invoice\nXXXX1XX : Continuous / repeated supply\nXXXXX1X : Disclosed agent billing\nXXXXXX1 : E-commerce supply\nXXXXXXX1 : Export transaction",
+   "length": 64
+  }
+ ]
+}

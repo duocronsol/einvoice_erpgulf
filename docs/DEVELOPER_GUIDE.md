@@ -115,6 +115,10 @@ einvoice_erpgulf/einvoice_erpgulf/
 │   ├── provider_settings.py      # the active Provider Settings row for a company
 │   ├── submit_sales.py           # Sales Invoice on_submit hook, buttons, bulk submit
 │   ├── send_purchase.py          # the same for Purchase Invoice
+│   ├── invoice_roles.py          # who sells and who buys on an invoice
+│   ├── party_address.py          # the address fields that an e-invoice needs
+│   ├── supplier_charge.py        # debit notes with Output VAT: waiting list, background senders, reasons
+│   ├── invoice_status.py         # when an invoice may be sent, one send at a time
 │   ├── status_sync.py            # 5-minute scheduler poll, every country, every provider
 │   ├── attach.py                 # buttons for status / XML / PDF, attaching files
 │   ├── webhook.py                # webhook buttons + logs
@@ -309,7 +313,9 @@ Create a Provider Settings row for the ASP (credentials, Base URL Override for s
 - Webhook verified, or payload treated as a pointer and re-fetched.
 - No `raise NotImplementedError`; leave unsupported base methods alone (`_not_supported`).
 - No hardcoded values: amounts, codes, TRN and party details from invoice, Company, Customer or Supplier fields; credentials from Provider Settings.
-- Purchase invoices flip the parties: on a purchase (self-billing) the supplier is the seller and our company is the buyer. Check every party block.
+- Read the seller, the buyer and "is this a credit note" only through `InvoiceRoles(doc)` in `core/invoice_roles.py`, never from `doc.doctype`. On a self-billed purchase the supplier is the seller. On a supplier charge (Is Return, and a Debit Note with Output VAT) our company is the seller.
+- An adapter sends supplier charges only with `SENDS_SUPPLIER_CHARGES = True`. Without it they stay self-billed credit notes. The fields that the country needs on them come from `profile.complete_supplier_charge(doc)`.
+- Send only inside `with sending(doc):` and after `may_send(doc)`. A row lock is not enough, because saving the payload file commits.
 - Returns differ per ASP: a purchase return links to a Purchase Invoice, not a Sales Invoice; some ASPs use a separate endpoint or document type for debit and credit notes.
 - Don't break tested flows: when fixing one document type, change only that branch of the adapter.
 - No `_()` at module or class level (Semgrep: frappe-breaks-multitenancy). Wrap messages in a method.

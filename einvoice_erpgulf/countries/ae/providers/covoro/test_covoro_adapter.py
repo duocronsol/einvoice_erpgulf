@@ -262,6 +262,15 @@ class TestCovoroAdapter(UnitTestCase):
 		bad = a.parse_submit_response(400, error)
 		self.assertEqual((bad["reporting_status"], bad["exchange_status"], bad["success"]), ("failed", "PTS-001", False))
 
+	def test_an_invoice_covoro_already_has_counts_as_sent(self):
+		"""The answer to the first send got lost: keep its uuid and let the status poll go on."""
+		error = {"code": "ECS-015", "message": "Invoice with same number is already submitted", "info": {"uuid": "u-1"}}
+		parsed = adapter().parse_submit_response(400, {"status": "ERROR", "data": None, "error": error})
+		self.assertEqual((parsed["document_id"], parsed["reporting_status"], parsed["success"]), ("u-1", "pending", True))
+		error["info"] = None
+		parsed = adapter().parse_submit_response(400, {"status": "ERROR", "data": None, "error": error})
+		self.assertEqual((parsed["reporting_status"], parsed["success"]), ("failed", False))
+
 	def test_token_request(self):
 		a = adapter()
 		token = {"access_token": "t-1", "token_type": "Bearer", "expires_in": 28800}

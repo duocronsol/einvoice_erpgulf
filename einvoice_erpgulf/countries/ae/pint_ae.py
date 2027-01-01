@@ -13,6 +13,8 @@ import frappe
 from frappe import _
 from lxml import etree
 
+from einvoice_erpgulf.core.invoice_roles import InvoiceRoles
+
 NS = {
 	"cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
 	"cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
@@ -82,17 +84,12 @@ def _apply_header(root, doc, profile):
 
 def _apply_legal_registrations(root, doc, profile):
 	"""Legal registration on both parties (IBR-150 / IBR-136)."""
-	company = frappe.get_doc("Company", doc.company)
-	if doc.doctype == "Purchase Invoice":
-		counterpart = frappe.get_doc("Supplier", doc.supplier)
-		seller_doc, buyer_doc = counterpart, company
-	else:
-		counterpart = frappe.get_doc("Customer", doc.customer)
-		seller_doc, buyer_doc = company, counterpart
-	for path, party_doc in (
-		("cac:AccountingSupplierParty/cac:Party", seller_doc),
-		("cac:AccountingCustomerParty/cac:Party", buyer_doc),
+	roles = InvoiceRoles(doc)
+	for path, side in (
+		("cac:AccountingSupplierParty/cac:Party", roles.seller),
+		("cac:AccountingCustomerParty/cac:Party", roles.buyer),
 	):
+		party_doc = frappe.get_doc(side.doctype, side.name)
 		party = root.find(path, NS)
 		if party is None:
 			continue
@@ -149,7 +146,7 @@ def _apply_payment_means(root, doc):
 
 def _payee_account_filters(doc):
 	"""The seller is paid: the supplier on a self-billed invoice, else the company."""
-	if doc.doctype == "Purchase Invoice":
+	if InvoiceRoles(doc).self_billed:
 		return {"party_type": "Supplier", "party": doc.supplier, "disabled": 0}
 	return {"company": doc.company, "is_company_account": 1, "disabled": 0}
 
@@ -276,8 +273,11 @@ def _legal_registration(profile, party_doc, fallback):
 
 def _delivery_address(doc):
 	"""Deliver-to Address doc: the shipping address, else the buyer's address."""
+	roles = InvoiceRoles(doc)
 	if doc.doctype == "Sales Invoice":
 		name = doc.get("shipping_address_name") or doc.get("customer_address")
+	elif roles.is_supplier_charge:
+		name = roles.buyer.address
 	else:
 		name = doc.get("shipping_address") or doc.get("billing_address")
 	return frappe.get_doc("Address", name) if name else None

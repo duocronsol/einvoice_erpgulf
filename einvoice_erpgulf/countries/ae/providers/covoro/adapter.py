@@ -46,6 +46,7 @@ DOCUMENT_PATH = "/uae/einvoice/v1/document/"
 RECEIVED_PATH = "/uae/einvoice/v1/document/received"
 PAGE_SIZE = 50
 NOT_SENT = "Not Submitted"  # default of the invoice's custom_document_id
+ALREADY_SUBMITTED = "ECS-015"  # with the uuid and the status of the document Covoro has
 
 # Covoro document status -> custom_reporting_status
 STATUS_MAP = {
@@ -74,6 +75,7 @@ class CovoroAdapter(BaseAdapter):
 	DOCUMENT_DOWNLOADS = ("XML",)  # the XML we sent; no PDF
 	ATTACH_DOCUMENTS_IN_SYNC = False
 	AUTO_SEND_PURCHASE_ON_SUBMIT = False  # self-billed invoices go by the "Send Invoice" button
+	SENDS_SUPPLIER_CHARGES = True  # these go after the submit, in the background (core/supplier_charge.py)
 	MATCHES_RECEIVED_INVOICES = True  # a received invoice is linked to its Purchase Invoice, never imported
 	# "reported" keeps polling until the buyer also has it
 	FINAL_REPORTING_STATUSES = ("delivered", "failed", "rejected")
@@ -166,6 +168,9 @@ class CovoroAdapter(BaseAdapter):
 		"""SUCCESS -> uuid, pending. ERROR keeps Covoro's code, message and field list in the body."""
 		body = response_data if isinstance(response_data, dict) else {}
 		data = body.get("data") if isinstance(body.get("data"), dict) else {}
+		uuid = _uuid_of_earlier_send(body)
+		if uuid:
+			return {"document_id": uuid, "reporting_status": "pending", "exchange_status": error_of(body)[0], "success": True}
 		ok = status_code in (200, 201, 202) and body.get("status") == "SUCCESS" and bool(data.get("uuid"))
 		return {
 			"document_id": data.get("uuid"),
@@ -259,6 +264,14 @@ class CovoroAdapter(BaseAdapter):
 			label = self.settings.meta.get_label(field)
 			frappe.throw(_("Enter {0} on E-Invoice Provider Settings {1}.").format(label, self.settings.name))
 		return value
+
+
+def _uuid_of_earlier_send(body):
+	"""Covoro has this invoice already: the answer to an earlier send got lost (a
+	timeout, a restart). The status poll then reads what became of it."""
+	error = body.get("error") if isinstance(body.get("error"), dict) else {}
+	info = error.get("info") if isinstance(error.get("info"), dict) else {}
+	return info.get("uuid") if error.get("code") == ALREADY_SUBMITTED else None
 
 
 # ============================================================== received invoices
